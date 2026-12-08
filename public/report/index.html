@@ -1,1 +1,48 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Meldung einreichen</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/report.js" defer></script>
+</head>
+<body>
+  <main>
+    <section class="card">
+      <h1>Meldung einreichen</h1>
+      <p class="notice">
+        Dev-Version: Schreibe keine Passwörter, Kontaktdaten oder privaten Angaben
+        in dieses Formular.
+      </p>
 
+      <form id="report-form">
+        <p>
+          <label for="spielername">Roblox-Spielername</label>
+          <input id="spielername" name="target_username" maxlength="50" required>
+        </p>
+
+        <p>
+          <label for="grund">Grund</label>
+          <select id="grund" name="reason" required>
+            <option value="">Bitte auswählen</option>
+            <option value="belastigung">Beleidigung oder Belästigung</option>
+            <option value="cheats">Cheats oder Exploits</option>
+            <option value="andere-regel">Andere Regelverletzung</option>
+          </select>
+        </p>
+
+        <p>
+          <label for="details">Was ist passiert?</label>
+          <textarea id="details" name="details" minlength="10" maxlength="1000" required></textarea>
+        </p>
+
+        <button type="submit">Dev-Meldung senden</button>
+      </form>
+
+      <p id="form-status" role="status" aria-live="polite"></p>
+      <a href="/">Zurück zur Startseite</a>
+    </section>
+  </main>
+</body>
+</html>
