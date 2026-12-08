@@ -1,1 +1,41 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dev-Admin</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/admin.js" defer></script>
+</head>
+<body>
+  <main>
+    <section class="card">
+      <h1>Dev-Admin</h1>
 
+      <form id="login-form">
+        <label for="password">Admin-Passwort</label>
+        <input
+          id="password"
+          name="password"
+          type="password"
+          autocomplete="current-password"
+          required
+        >
+        <button type="submit">Anmelden</button>
+      </form>
+
+      <p id="login-status" role="status" aria-live="polite"></p>
+
+      <div id="dashboard" hidden>
+        <h2>Offene Meldungen</h2>
+        <button id="refresh-button" type="button">Neu laden</button>
+        <button id="logout-button" class="button-secondary" type="button">Abmelden</button>
+        <p id="dashboard-status" role="status" aria-live="polite"></p>
+        <div id="reports-list"></div>
+      </div>
+
+      <p><a href="/">Zurück zur Startseite</a></p>
+    </section>
+  </main>
+</body>
+</html>
