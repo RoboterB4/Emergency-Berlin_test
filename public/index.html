@@ -1,1 +1,216 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta
+    name="description"
+    content="Informationen zum Meldesystem unseres Roblox-Spiels."
+  >
+  <title>Roblox Meldesystem</title>
 
+  <style>
+    :root {
+      font-family: Arial, Helvetica, sans-serif;
+      color: #172033;
+      background: #f3f6fb;
+      line-height: 1.6;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+    }
+
+    header,
+    main,
+    footer {
+      width: min(920px, calc(100% - 32px));
+      margin: 0 auto;
+    }
+
+    header {
+      padding: 24px 0 8px;
+    }
+
+    .brand {
+      margin: 0 0 10px;
+      font-size: 1.2rem;
+      font-weight: bold;
+    }
+
+    nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 20px;
+      padding: 10px 0;
+    }
+
+    nav a,
+    .back-link {
+      color: #2459b3;
+      font-weight: bold;
+      text-decoration: none;
+    }
+
+    nav a:hover,
+    .back-link:hover {
+      text-decoration: underline;
+    }
+
+    section {
+      margin: 18px 0;
+      padding: clamp(20px, 5vw, 34px);
+      border: 1px solid #dce3ee;
+      border-radius: 14px;
+      background: white;
+      box-shadow: 0 10px 28px rgb(23 32 51 / 7%);
+    }
+
+    .hero {
+      background: linear-gradient(135deg, #ffffff, #eaf1ff);
+    }
+
+    .eyebrow {
+      margin: 0 0 8px;
+      color: #2459b3;
+      font-size: 0.9rem;
+      font-weight: bold;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    h1 {
+      margin: 0 0 12px;
+      font-size: clamp(2rem, 6vw, 3.2rem);
+      line-height: 1.15;
+    }
+
+    h2 {
+      margin: 0 0 12px;
+      font-size: clamp(1.35rem, 4vw, 1.8rem);
+      line-height: 1.25;
+    }
+
+    p {
+      margin: 0 0 14px;
+    }
+
+    p:last-child {
+      margin-bottom: 0;
+    }
+
+    .button {
+      display: inline-block;
+      margin-top: 8px;
+      padding: 11px 17px;
+      border-radius: 8px;
+      background: #2459b3;
+      color: white;
+      font-weight: bold;
+      text-decoration: none;
+    }
+
+    .button:hover {
+      background: #19458e;
+    }
+
+    ol,
+    ul {
+      padding-left: 24px;
+    }
+
+    li {
+      padding: 3px 0;
+    }
+
+    .notice {
+      padding: 13px 15px;
+      border-left: 5px solid #e0a21a;
+      border-radius: 6px;
+      background: #fff8e7;
+    }
+
+    footer {
+      padding: 12px 0 30px;
+      color: #566579;
+      font-size: 0.92rem;
+    }
+
+    @media (max-width: 560px) {
+      header,
+      main,
+      footer {
+        width: calc(100% - 22px);
+      }
+
+      .button {
+        display: block;
+        text-align: center;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <header>
+    <p class="brand">Roblox Meldesystem</p>
+
+    <nav aria-label="Hauptnavigation">
+      <a href="#ablauf">So funktioniert es</a>
+      <a href="#regeln">Spielregeln</a>
+      <a href="#meldung">Meldung</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <p class="eyebrow">Dev-Version</p>
+      <h1>Willkommen</h1>
+      <p>
+        Hier findest du Informationen dazu, wie Meldungen zu unserem
+        Roblox-Spiel geprüft werden.
+      </p>
+      <a class="button" href="/report/">Zum Meldeformular</a>
+    </section>
+
+    <section id="ablauf">
+      <h2>So läuft eine Prüfung ab</h2>
+      <ol>
+        <li>Ein Moderator prüft die eingereichte Meldung.</li>
+        <li>Der Moderator entscheidet, ob ein Regelverstoß vorliegt.</li>
+        <li>Bei Bedarf erhält der betroffene Spieler eine Nachricht im Spiel.</li>
+      </ol>
+    </section>
+
+    <section id="regeln">
+      <h2>Unsere Spielregeln</h2>
+      <ul>
+        <li>Behandle andere Spieler respektvoll.</li>
+        <li>Nutze keine Cheats oder Exploits.</li>
+        <li>Teile keine Passwörter oder privaten persönlichen Angaben.</li>
+        <li>Reiche nur ehrliche Meldungen ein.</li>
+      </ul>
+    </section>
+
+    <section id="meldung">
+      <h2>Meldung einreichen</h2>
+      <p>
+        Öffne das Meldeformular, um eine Meldung vorzubereiten.
+      </p>
+      <p class="notice">
+        Dies ist die Dev-Version der Website. Gib keine Passwörter,
+        Kontaktdaten oder andere private Angaben ein.
+      </p>
+      <a class="button" href="/report/">Meldeformular öffnen</a>
+    </section>
+  </main>
+
+  <footer>
+    <p>Roblox Meldesystem · Dev-Version</p>
+  </footer>
+</body>
+</html>
