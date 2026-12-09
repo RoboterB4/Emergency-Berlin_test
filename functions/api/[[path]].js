@@ -15,14 +15,19 @@ function json(data, status = 200, extraHeaders = {}) {
 function base64UrlEncode(bytes) {
   let binary = "";
   for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
+
+  return btoa(binary)
+    .replaceAll("+", "-")
+    .replaceAll("/", "_")
+    .replaceAll("=", "");
 }
 
 function base64UrlDecode(value) {
   const normalized = value.replaceAll("-", "+").replaceAll("_", "/");
-  const padded = normalized + "=".repeat((4 - normalized.length % 4) % 4);
+  const padded = normalized + "=".repeat((4 - (normalized.length % 4)) % 4);
   const binary = atob(padded);
-  return Uint8Array.from(binary, (char) => char.charCodeAt(0));
+
+  return Uint8Array.from(binary, (character) => character.charCodeAt(0));
 }
 
 function encodeText(value) {
@@ -41,43 +46,57 @@ async function hmacKey(secret) {
 
 async function signText(secret, value) {
   const key = await hmacKey(secret);
+
   return new Uint8Array(
-    await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(value))
+    await crypto.subtle.sign(
+      "HMAC",
+      key,
+      new TextEncoder().encode(value)
+    )
   );
 }
 
 async function passwordMatches(input, expected, secret) {
-  const [a, b] = await Promise.all([
+  const [inputDigest, expectedDigest] = await Promise.all([
     signText(secret, `password:${input}`),
     signText(secret, `password:${expected}`),
   ]);
 
-  if (a.length !== b.length) return false;
+  if (inputDigest.length !== expectedDigest.length) return false;
 
   let difference = 0;
-  for (let i = 0; i < a.length; i++) difference |= a[i] ^ b[i];
+  for (let i = 0; i < inputDigest.length; i++) {
+    difference |= inputDigest[i] ^ expectedDigest[i];
+  }
+
   return difference === 0;
 }
 
 async function makeIpKey(request, secret) {
   const ip = request.headers.get("CF-Connecting-IP") || "unknown";
   const digest = await signText(secret, `login-ip:${ip}`);
+
   return base64UrlEncode(digest);
 }
 
 function getCookie(request, name) {
-  const cookies = request.headers.get("Cookie") || "";
   const prefix = `${name}=`;
-  const item = cookies.split(";").map((part) => part.trim())
+  const cookies = request.headers.get("Cookie") || "";
+  const cookie = cookies
+    .split(";")
+    .map((part) => part.trim())
     .find((part) => part.startsWith(prefix));
-  return item ? item.slice(prefix.length) : null;
+
+  return cookie ? cookie.slice(prefix.length) : null;
 }
 
 async function makeSession(secret) {
   const payload = encodeText(JSON.stringify({
     exp: Date.now() + SESSION_SECONDS * 1000,
   }));
+
   const signature = base64UrlEncode(await signText(secret, payload));
+
   return `${payload}.${signature}`;
 }
 
@@ -90,14 +109,14 @@ async function validSession(request, secret) {
 
   try {
     const key = await hmacKey(secret);
-    const valid = await crypto.subtle.verify(
+    const signatureIsValid = await crypto.subtle.verify(
       "HMAC",
       key,
       base64UrlDecode(parts[1]),
       new TextEncoder().encode(parts[0])
     );
 
-    if (!valid) return false;
+    if (!signatureIsValid) return false;
 
     const payload = JSON.parse(
       new TextDecoder().decode(base64UrlDecode(parts[0]))
@@ -110,8 +129,7 @@ async function validSession(request, secret) {
 }
 
 function sameOrigin(request) {
-  const origin = request.headers.get("Origin");
-  return origin === new URL(request.url).origin;
+  return request.headers.get("Origin") === new URL(request.url).origin;
 }
 
 function supabaseUrl(env, path) {
@@ -137,19 +155,28 @@ async function supabase(env, path, options = {}) {
   return response.json();
 }
 
-async function rpc(env, name, key) {
-  return supabase(env, `/rest/v1/rpc/${name}`, {
+async function rpc(env, functionName, key) {
+  return supabase(env, `/rest/v1/rpc/${functionName}`, {
     method: "POST",
     body: JSON.stringify({ p_key: key }),
   });
 }
 
 function sessionCookie(value, maxAge) {
-  return `${COOKIE_NAME}=${value}; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=${maxAge}`;
+  return [
+    `${COOKIE_NAME}=${value}`,
+    "Path=/",
+    "Secure",
+    "HttpOnly",
+    "SameSite=Strict",
+    `Max-Age=${maxAge}`,
+  ].join("; ");
 }
 
 async function handleLogin(request, env) {
-  if (!sameOrigin(request)) return json({ error: "Anfrage abgelehnt." }, 403);
+  if (!sameOrigin(request)) {
+    return json({ error: "Anfrage abgelehnt." }, 403);
+  }
 
   let body;
   try {
@@ -163,30 +190,30 @@ async function handleLogin(request, env) {
   }
 
   const ipKey = await makeIpKey(request, env.SESSION_SECRET);
-  const state = await rpc(env, "check_admin_lock", ipKey);
+  const lockState = await rpc(env, "check_admin_lock", ipKey);
 
-  if (state.locked) {
+  if (lockState.locked) {
     return json(
       { error: "Zu viele Versuche. Bitte warte und versuche es später erneut." },
       429,
-      { "Retry-After": String(state.wait_seconds) }
+      { "Retry-After": String(lockState.wait_seconds) }
     );
   }
 
-  const correct = await passwordMatches(
+  const matches = await passwordMatches(
     body.password,
     env.ADMIN_PASSWORD,
     env.SESSION_SECRET
   );
 
-  if (!correct) {
-    const result = await rpc(env, "record_admin_failure", ipKey);
+  if (!matches) {
+    const failureState = await rpc(env, "record_admin_failure", ipKey);
 
-    if (result.locked) {
+    if (failureState.locked) {
       return json(
         { error: "Zu viele Versuche. Bitte warte und versuche es später erneut." },
         429,
-        { "Retry-After": String(result.wait_seconds) }
+        { "Retry-After": String(failureState.wait_seconds) }
       );
     }
 
@@ -196,6 +223,7 @@ async function handleLogin(request, env) {
   await rpc(env, "reset_admin_failures", ipKey);
 
   const token = await makeSession(env.SESSION_SECRET);
+
   return json(
     { ok: true },
     200,
@@ -207,11 +235,15 @@ async function handleSession(request, env) {
   if (!(await validSession(request, env.SESSION_SECRET))) {
     return json({ authenticated: false }, 401);
   }
+
   return json({ authenticated: true });
 }
 
 async function handleLogout(request) {
-  if (!sameOrigin(request)) return json({ error: "Anfrage abgelehnt." }, 403);
+  if (!sameOrigin(request)) {
+    return json({ error: "Anfrage abgelehnt." }, 403);
+  }
+
   return json(
     { ok: true },
     200,
@@ -220,7 +252,9 @@ async function handleLogout(request) {
 }
 
 async function handleCreateReport(request, env) {
-  if (!sameOrigin(request)) return json({ error: "Anfrage abgelehnt." }, 403);
+  if (!sameOrigin(request)) {
+    return json({ error: "Anfrage abgelehnt." }, 403);
+  }
 
   let body;
   try {
@@ -229,11 +263,20 @@ async function handleCreateReport(request, env) {
     return json({ error: "Ungültige Anfrage." }, 400);
   }
 
-  const target = typeof body.target_username === "string"
-    ? body.target_username.trim()
-    : "";
-  const reason = typeof body.reason === "string" ? body.reason : "";
-  const details = typeof body.details === "string" ? body.details.trim() : "";
+  const targetUsername =
+    typeof body.target_username === "string"
+      ? body.target_username.trim()
+      : "";
+
+  const reason =
+    typeof body.reason === "string"
+      ? body.reason
+      : "";
+
+  const details =
+    typeof body.details === "string"
+      ? body.details.trim()
+      : "";
 
   const allowedReasons = new Set([
     "belastigung",
@@ -241,7 +284,7 @@ async function handleCreateReport(request, env) {
     "andere-regel",
   ]);
 
-  if (target.length < 3 || target.length > 50) {
+  if (targetUsername.length < 3 || targetUsername.length > 50) {
     return json({ error: "Bitte prüfe den Roblox-Spielernamen." }, 400);
   }
 
@@ -250,14 +293,17 @@ async function handleCreateReport(request, env) {
   }
 
   if (details.length < 10 || details.length > 1000) {
-    return json({ error: "Die Beschreibung muss 10 bis 1000 Zeichen lang sein." }, 400);
+    return json(
+      { error: "Die Beschreibung muss 10 bis 1000 Zeichen lang sein." },
+      400
+    );
   }
 
   await supabase(env, "/rest/v1/reports", {
     method: "POST",
     headers: { Prefer: "return=minimal" },
     body: JSON.stringify({
-      target_username: target,
+      target_username: targetUsername,
       reason,
       details,
       status: "pending",
@@ -277,11 +323,14 @@ async function handleAdminReports(request, env) {
     "&status=eq.pending&order=created_at.desc&limit=100";
 
   const reports = await supabase(env, `/rest/v1/reports${query}`);
+
   return json({ reports });
 }
 
 async function handleDecision(request, env) {
-  if (!sameOrigin(request)) return json({ error: "Anfrage abgelehnt." }, 403);
+  if (!sameOrigin(request)) {
+    return json({ error: "Anfrage abgelehnt." }, 403);
+  }
 
   if (!(await validSession(request, env.SESSION_SECRET))) {
     return json({ error: "Bitte zuerst anmelden." }, 401);
@@ -302,26 +351,30 @@ async function handleDecision(request, env) {
     return json({ error: "Ungültige Entscheidung." }, 400);
   }
 
-  const note = typeof body.moderator_note === "string"
-    ? body.moderator_note.trim().slice(0, 500)
-    : "";
+  const moderatorNote =
+    typeof body.moderator_note === "string"
+      ? body.moderator_note.trim().slice(0, 500)
+      : "";
 
-  const query =
+  const path =
     `/rest/v1/reports?id=eq.${encodeURIComponent(body.id)}` +
     "&status=eq.pending";
 
-  const updated = await supabase(env, query, {
+  const updated = await supabase(env, path, {
     method: "PATCH",
     headers: { Prefer: "return=representation" },
     body: JSON.stringify({
       status: body.status,
-      moderator_note: note || null,
+      moderator_note: moderatorNote || null,
       decided_at: new Date().toISOString(),
     }),
   });
 
   if (!Array.isArray(updated) || updated.length === 0) {
-    return json({ error: "Meldung nicht gefunden oder bereits entschieden." }, 404);
+    return json(
+      { error: "Meldung nicht gefunden oder bereits entschieden." },
+      404
+    );
   }
 
   return json({ ok: true });
@@ -329,16 +382,30 @@ async function handleDecision(request, env) {
 
 export async function onRequest(context) {
   const { request, env } = context;
-  const path = new URL(request.url).pathname;
+  const url = new URL(request.url);
+  const path = url.pathname;
   const method = request.method.toUpperCase();
 
-  if (
-    !env.ADMIN_PASSWORD ||
-    !env.SESSION_SECRET ||
-    !env.SUPABASE_URL ||
-    !env.SUPABASE_SECRET_KEY
-  ) {
-    return json({ error: "Dev-Secrets fehlen in Cloudflare." }, 500);
+  // Zeigt nur fehlende Variablennamen, niemals deren Werte.
+  const requiredSecrets = [
+    "ADMIN_PASSWORD",
+    "SESSION_SECRET",
+    "SUPABASE_URL",
+    "SUPABASE_SECRET_KEY",
+  ];
+
+  const missingSecrets = requiredSecrets.filter(
+    (name) => typeof env[name] !== "string" || env[name].length === 0
+  );
+
+  if (missingSecrets.length > 0) {
+    return json(
+      {
+        error: "Dev-Secrets fehlen in Cloudflare.",
+        missing: missingSecrets,
+      },
+      500
+    );
   }
 
   try {
@@ -367,7 +434,11 @@ export async function onRequest(context) {
     }
 
     return json({ error: "API-Adresse nicht gefunden." }, 404);
-  } catch {
-    return json({ error: "Serverfehler. Prüfe die Cloudflare- und Supabase-Einstellungen." }, 500);
+  } catch (error) {
+    console.error("API request failed:", error);
+    return json(
+      { error: "Serverfehler. Prüfe Cloudflare und Supabase." },
+      500
+    );
   }
 }
