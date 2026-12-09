@@ -159,8 +159,15 @@ async function supabase(env, path, options = {}) {
     throw new SupabaseError(response.status, path);
   }
 
-  if (response.status === 204) return null;
-  return response.json();
+  // Supabase kann bei einer erfolgreichen Anfrage einen leeren Antworttext
+  // zurückgeben, zum Beispiel bei Prefer: return=minimal.
+  const text = await response.text();
+
+  if (!text.trim()) {
+    return null;
+  }
+
+  return JSON.parse(text);
 }
 
 async function rpc(env, functionName, key) {
@@ -393,7 +400,6 @@ export async function onRequest(context) {
   const path = new URL(request.url).pathname;
   const method = request.method.toUpperCase();
 
-  // Ursprüngliche allgemeine Secret-Prüfung
   if (
     !env.ADMIN_PASSWORD ||
     !env.SESSION_SECRET ||
