@@ -1,84 +1,49 @@
 <!doctype html>
 <html lang="de">
 <head>
+  <link rel="stylesheet" href="../style.css">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta
-    name="description"
-    content="Vorschau des Meldeformulars für unser Roblox-Spiel."
-  >
   <title>Meldung einreichen</title>
   <link rel="stylesheet" href="/style.css">
-  <script src="/script.js" defer></script>
+  <script src="/report.js" defer></script>
 </head>
-
 <body>
-  <header class="site-header">
-    <p class="brand"><a href="/">Roblox Meldesystem</a></p>
-    <nav class="site-nav" aria-label="Hauptnavigation">
-      <a href="/">Startseite</a>
-      <a href="/#regeln">Spielregeln</a>
-    </nav>
-  </header>
-
   <main>
     <section class="card">
-      <p class="eyebrow">Meldeformular</p>
       <h1>Meldung einreichen</h1>
-
       <p class="notice">
-        Dies ist eine Vorschau. Deine Eingaben werden nicht versendet oder
-        gespeichert. Gib keine Passwörter, Kontaktdaten oder andere privaten
-        Angaben ein.
+        Dev-Version: Schreibe keine Passwörter, Kontaktdaten oder privaten Angaben
+        in dieses Formular.
       </p>
 
       <form id="report-form">
-        <div class="form-field">
+        <p>
           <label for="spielername">Roblox-Spielername</label>
-          <input
-            id="spielername"
-            name="spielername"
-            type="text"
-            maxlength="50"
-            autocomplete="off"
-            required
-          >
-        </div>
+          <input id="spielername" name="target_username" maxlength="50" required>
+        </p>
 
-        <div class="form-field">
-          <label for="grund">Grund der Meldung</label>
-          <select id="grund" name="grund" required>
+        <p>
+          <label for="grund">Grund</label>
+          <select id="grund" name="reason" required>
             <option value="">Bitte auswählen</option>
             <option value="belastigung">Beleidigung oder Belästigung</option>
             <option value="cheats">Cheats oder Exploits</option>
             <option value="andere-regel">Andere Regelverletzung</option>
           </select>
-        </div>
+        </p>
 
-        <div class="form-field">
+        <p>
           <label for="details">Was ist passiert?</label>
-          <textarea
-            id="details"
-            name="details"
-            maxlength="1000"
-            required
-            aria-describedby="details-hilfe"
-          ></textarea>
-          <p class="field-help" id="details-hilfe">
-            Beschreibe kurz das Verhalten. Nenne keine privaten Informationen.
-          </p>
-        </div>
+          <textarea id="details" name="details" minlength="10" maxlength="1000" required></textarea>
+        </p>
 
-        <button type="submit">Vorschau ausprobieren</button>
-        <p class="status-message" id="form-status" role="status" aria-live="polite"></p>
+        <button type="submit">Dev-Meldung senden</button>
       </form>
 
-      <a class="back-link" href="/">Zurück zur Startseite</a>
+      <p id="form-status" role="status" aria-live="polite"></p>
+      <a href="/">Zurück zur Startseite</a>
     </section>
   </main>
-
-  <footer class="site-footer">
-    <p>Roblox Meldesystem · Formular noch nicht aktiv</p>
-  </footer>
 </body>
 </html>
