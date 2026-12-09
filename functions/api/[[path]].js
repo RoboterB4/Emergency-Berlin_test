@@ -1,6 +1,14 @@
 const COOKIE_NAME = "__Host-admin_session";
 const SESSION_SECONDS = 30 * 60;
 
+class SupabaseError extends Error {
+  constructor(status, path) {
+    super("Supabase request failed");
+    this.status = status;
+    this.path = path;
+  }
+}
+
 function json(data, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(data), {
     status,
@@ -147,8 +155,8 @@ async function supabase(env, path, options = {}) {
   });
 
   if (!response.ok) {
-    console.error("Supabase request failed:", response.status);
-    throw new Error("Database request failed");
+    console.error("Supabase request failed:", response.status, path);
+    throw new SupabaseError(response.status, path);
   }
 
   if (response.status === 204) return null;
@@ -382,30 +390,17 @@ async function handleDecision(request, env) {
 
 export async function onRequest(context) {
   const { request, env } = context;
-  const url = new URL(request.url);
-  const path = url.pathname;
+  const path = new URL(request.url).pathname;
   const method = request.method.toUpperCase();
 
-  // Zeigt nur fehlende Variablennamen, niemals deren Werte.
-  const requiredSecrets = [
-    "ADMIN_PASSWORD",
-    "SESSION_SECRET",
-    "SUPABASE_URL",
-    "SUPABASE_SECRET_KEY",
-  ];
-
-  const missingSecrets = requiredSecrets.filter(
-    (name) => typeof env[name] !== "string" || env[name].length === 0
-  );
-
-  if (missingSecrets.length > 0) {
-    return json(
-      {
-        error: "Dev-Secrets fehlen in Cloudflare.",
-        missing: missingSecrets,
-      },
-      500
-    );
+  // Ursprüngliche allgemeine Secret-Prüfung
+  if (
+    !env.ADMIN_PASSWORD ||
+    !env.SESSION_SECRET ||
+    !env.SUPABASE_URL ||
+    !env.SUPABASE_SECRET_KEY
+  ) {
+    return json({ error: "Dev-Secrets fehlen in Cloudflare." }, 500);
   }
 
   try {
@@ -435,9 +430,19 @@ export async function onRequest(context) {
 
     return json({ error: "API-Adresse nicht gefunden." }, 404);
   } catch (error) {
+    if (error instanceof SupabaseError) {
+      return json(
+        {
+          error: `Supabase-Fehler: HTTP ${error.status} bei ${error.path}`,
+        },
+        500
+      );
+    }
+
     console.error("API request failed:", error);
+
     return json(
-      { error: "Serverfehler. Prüfe Cloudflare und Supabase." },
+      { error: "Serverfehler in der API. Prüfe die Cloudflare-Logs." },
       500
     );
   }
