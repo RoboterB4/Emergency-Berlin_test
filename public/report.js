@@ -3,9 +3,11 @@
 const reportForm = document.querySelector("#report-form");
 const formStatus = document.querySelector("#form-status");
 const attachmentsInput = document.querySelector("#attachments");
+const attachmentSummary = document.querySelector("#attachment-summary");
+const attachmentPreviews = document.querySelector("#attachment-previews");
 const MAX_FILES = 3;
-const MAX_FILE_SIZE = 5 * 1024 * 1024;
-const MAX_TOTAL_SIZE = 15 * 1024 * 1024;
+const MAX_FILE_SIZE = 10 * 1024 * 1024;
+const MAX_TOTAL_SIZE = 10 * 1024 * 1024;
 const ALLOWED_TYPES = new Set([
   "image/jpeg",
   "image/png",
@@ -14,11 +16,87 @@ const ALLOWED_TYPES = new Set([
   "video/mp4",
   "video/webm",
 ]);
+let selectedFiles = [];
+let previewUrls = [];
+
+function syncFileInput() {
+  const transfer = new DataTransfer();
+  for (const file of selectedFiles) transfer.items.add(file);
+  attachmentsInput.files = transfer.files;
+}
+
+function renderAttachmentPreviews() {
+  for (const url of previewUrls) URL.revokeObjectURL(url);
+  previewUrls = [];
+  attachmentPreviews.replaceChildren();
+
+  const totalSize = selectedFiles.reduce((total, file) => total + file.size, 0);
+  attachmentSummary.textContent = selectedFiles.length
+    ? `${selectedFiles.length}/${MAX_FILES} Dateien · ${(
+        totalSize /
+        (1024 * 1024)
+      ).toLocaleString("de-DE", { maximumFractionDigits: 2 })} MB von 10 MB`
+    : "";
+
+  selectedFiles.forEach((file, index) => {
+    const row = document.createElement("div");
+    row.className = "selected-attachment";
+
+    const frame = document.createElement("div");
+    frame.className = "selected-attachment-preview";
+
+    const url = URL.createObjectURL(file);
+    previewUrls.push(url);
+
+    if (file.type.startsWith("image/")) {
+      const image = document.createElement("img");
+      image.src = url;
+      image.alt = "";
+      frame.appendChild(image);
+    } else if (file.type.startsWith("video/")) {
+      const video = document.createElement("video");
+      video.src = url;
+      video.preload = "metadata";
+      video.muted = true;
+      video.playsInline = true;
+      frame.appendChild(video);
+    } else {
+      const typeLabel = document.createElement("span");
+      typeLabel.textContent = file.type === "application/pdf" ? "PDF" : "DATEI";
+      frame.appendChild(typeLabel);
+    }
+
+    const info = document.createElement("div");
+    info.className = "selected-attachment-info";
+    const name = document.createElement("strong");
+    name.textContent = file.name;
+    const size = document.createElement("small");
+    size.textContent = `${(file.size / (1024 * 1024)).toLocaleString("de-DE", {
+      maximumFractionDigits: 2,
+    })} MB`;
+    info.append(name, size);
+
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "selected-attachment-remove";
+    remove.textContent = "×";
+    remove.setAttribute("aria-label", `Datei ${file.name} entfernen`);
+    remove.addEventListener("click", () => {
+      selectedFiles = selectedFiles.filter((_, fileIndex) => fileIndex !== index);
+      syncFileInput();
+      renderAttachmentPreviews();
+      formStatus.textContent = "";
+    });
+
+    row.append(frame, info, remove);
+    attachmentPreviews.appendChild(row);
+  });
+}
 
 reportForm?.addEventListener("submit", async (event) => {
   event.preventDefault();
   const formData = new FormData(reportForm);
-  const files = formData.getAll("attachments").filter((file) => file.size > 0);
+  const files = selectedFiles;
 
   if (files.length > MAX_FILES) {
     formStatus.textContent = `Du kannst höchstens ${MAX_FILES} Dateien anhängen.`;
@@ -30,18 +108,17 @@ reportForm?.addEventListener("submit", async (event) => {
     return;
   }
 
-  if (files.some((file) => file.size > MAX_FILE_SIZE)) {
+  if (
+    files.some((file) => file.size > MAX_FILE_SIZE) ||
+    files.reduce((total, file) => total + file.size, 0) > MAX_TOTAL_SIZE
+  ) {
     formStatus.textContent =
-      "Jede Datei darf höchstens 5 MB groß sein. Für größere Videos kannst du oben einen YouTube- oder Medal-Link einfügen.";
+      "Die Dateien dürfen zusammen höchstens 10 MB groß sein. Für größere Videos kannst du oben einen YouTube- oder Medal-Link einfügen.";
     return;
   }
 
-  if (files.reduce((total, file) => total + file.size, 0) > MAX_TOTAL_SIZE) {
-    formStatus.textContent =
-      "Die Dateien dürfen zusammen höchstens 15 MB groß sein. Für größere Videos kannst du oben einen YouTube- oder Medal-Link einfügen.";
-    return;
-  }
-
+  formData.delete("attachments");
+  for (const file of files) formData.append("attachments", file, file.name);
   formStatus.textContent = "Wird gesendet …";
 
   try {
@@ -58,20 +135,53 @@ reportForm?.addEventListener("submit", async (event) => {
     }
 
     reportForm.reset();
-    formStatus.textContent = "Meldung und Anhänge wurden gespeichert.";
+    selectedFiles = [];
+    renderAttachmentPreviews();
+    window.alert("Deine Meldung wurde erfolgreich gesendet.");
+    window.location.assign("/");
   } catch {
     formStatus.textContent = "Verbindung fehlgeschlagen. Bitte später erneut versuchen.";
   }
 });
 
 attachmentsInput?.addEventListener("change", () => {
-  const files = [...attachmentsInput.files];
-  if (files.length > MAX_FILES) {
-    formStatus.textContent = `Du kannst höchstens ${MAX_FILES} Dateien anhängen.`;
+  const incomingFiles = [...attachmentsInput.files].filter(
+    (file) =>
+      !selectedFiles.some(
+        (selected) =>
+          selected.name === file.name &&
+          selected.size === file.size &&
+          selected.lastModified === file.lastModified
+      )
+  );
+  const nextFiles = [...selectedFiles, ...incomingFiles];
+
+  if (nextFiles.length > MAX_FILES) {
+    formStatus.textContent = `Du kannst insgesamt höchstens ${MAX_FILES} Dateien anhängen.`;
+    syncFileInput();
     return;
   }
 
-  formStatus.textContent = files.length
-    ? `${files.length} Datei(en) ausgewählt.`
-    : "";
+  if (nextFiles.some((file) => !ALLOWED_TYPES.has(file.type))) {
+    formStatus.textContent =
+      "Bitte wähle nur JPG-, PNG-, WebP-, PDF-, MP4- oder WebM-Dateien aus.";
+    syncFileInput();
+    return;
+  }
+
+  const totalSize = nextFiles.reduce((total, file) => total + file.size, 0);
+  if (
+    nextFiles.some((file) => file.size > MAX_FILE_SIZE) ||
+    totalSize > MAX_TOTAL_SIZE
+  ) {
+    formStatus.textContent =
+      "Die ausgewählten Dateien dürfen zusammen höchstens 10 MB groß sein. Für größere Videos kannst du einen YouTube- oder Medal-Link einfügen.";
+    syncFileInput();
+    return;
+  }
+
+  selectedFiles = nextFiles;
+  syncFileInput();
+  renderAttachmentPreviews();
+  formStatus.textContent = "";
 });

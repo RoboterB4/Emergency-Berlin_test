@@ -32,8 +32,39 @@ function addText(parent, tag, text) {
   return element;
 }
 
+function getAttachmentType(attachment) {
+  const allowedTypes = new Set([
+    "image/jpeg",
+    "image/png",
+    "image/webp",
+    "application/pdf",
+    "video/mp4",
+    "video/webm",
+  ]);
+  const storedType = typeof attachment.type === "string"
+    ? attachment.type.toLowerCase()
+    : "";
+
+  if (allowedTypes.has(storedType)) return storedType;
+
+  const extension = attachment.name?.split(".").pop()?.toLowerCase();
+  const typesByExtension = {
+    jpg: "image/jpeg",
+    jpeg: "image/jpeg",
+    png: "image/png",
+    webp: "image/webp",
+    pdf: "application/pdf",
+    mp4: "video/mp4",
+    webm: "video/webm",
+  };
+
+  return typesByExtension[extension] || "";
+}
+
 function addAttachmentPreview(parent, attachment) {
-  if (attachment.type?.startsWith("image/")) {
+  const type = getAttachmentType(attachment);
+
+  if (type.startsWith("image/")) {
     const image = document.createElement("img");
     image.className = "attachment-preview";
     image.src = attachment.url;
@@ -48,10 +79,10 @@ function addAttachmentPreview(parent, attachment) {
 
     const source = document.createElement("source");
     source.src = attachment.url;
-    source.type = attachment.type;
+    source.type = type;
     video.appendChild(source);
     parent.appendChild(video);
-  } else if (attachment.type === "application/pdf") {
+  } else if (type === "application/pdf") {
     const preview = document.createElement("iframe");
     preview.className = "attachment-preview pdf-preview";
     preview.src = attachment.url;

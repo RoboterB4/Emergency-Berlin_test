@@ -2,8 +2,8 @@ const COOKIE_NAME = "__Host-admin_session";
 const SESSION_SECONDS = 30 * 60;
 const ATTACHMENT_BUCKET = "report-attachments";
 const MAX_ATTACHMENT_COUNT = 3;
-const MAX_ATTACHMENT_SIZE = 5 * 1024 * 1024;
-const MAX_ATTACHMENT_TOTAL_SIZE = 15 * 1024 * 1024;
+const MAX_ATTACHMENT_SIZE = 10 * 1024 * 1024;
+const MAX_ATTACHMENT_TOTAL_SIZE = 10 * 1024 * 1024;
 const MAX_VIDEO_URL_LENGTH = 500;
 
 const ATTACHMENT_FORMATS = [
@@ -477,12 +477,12 @@ async function handleCreateReport(request, env) {
   }
 
   if (files.some((file) => file.size > MAX_ATTACHMENT_SIZE)) {
-    return json({ error: "Jede Datei darf höchstens 5 MB groß sein." }, 400);
+    return json({ error: "Eine Datei darf höchstens 10 MB groß sein." }, 400);
   }
 
   if (files.reduce((total, file) => total + file.size, 0) > MAX_ATTACHMENT_TOTAL_SIZE) {
     return json(
-      { error: "Die Dateien dürfen zusammen höchstens 15 MB groß sein." },
+      { error: "Die Dateien dürfen zusammen höchstens 10 MB groß sein." },
       400
     );
   }
