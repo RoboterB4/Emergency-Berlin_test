@@ -5,6 +5,8 @@ const formStatus = document.querySelector("#form-status");
 const attachmentsInput = document.querySelector("#attachments");
 const attachmentSummary = document.querySelector("#attachment-summary");
 const attachmentPreviews = document.querySelector("#attachment-previews");
+const videoUrlInput = document.querySelector("#video-url");
+const videoEvidenceWarning = document.querySelector("#video-evidence-warning");
 const MAX_FILES = 3;
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 const MAX_TOTAL_SIZE = 10 * 1024 * 1024;
@@ -18,6 +20,14 @@ const ALLOWED_TYPES = new Set([
 ]);
 let selectedFiles = [];
 let previewUrls = [];
+
+function hasVideoEvidence(files = selectedFiles, videoUrl = videoUrlInput.value) {
+  return files.some((file) => file.type.startsWith("video/")) || videoUrl.trim().length > 0;
+}
+
+function updateVideoEvidenceWarning() {
+  videoEvidenceWarning.hidden = hasVideoEvidence();
+}
 
 function syncFileInput() {
   const transfer = new DataTransfer();
@@ -117,6 +127,14 @@ reportForm?.addEventListener("submit", async (event) => {
     return;
   }
 
+  if (!hasVideoEvidence(files, formData.get("video_url") || "")) {
+    updateVideoEvidenceWarning();
+    formStatus.textContent =
+      "Zum Absenden brauchst du mindestens ein Video oder einen Video-Link. Ein Bild allein reicht nicht als Beweis.";
+    videoEvidenceWarning.hidden = false;
+    return;
+  }
+
   formData.delete("attachments");
   for (const file of files) formData.append("attachments", file, file.name);
   formStatus.textContent = "Wird gesendet …";
@@ -183,5 +201,10 @@ attachmentsInput?.addEventListener("change", () => {
   selectedFiles = nextFiles;
   syncFileInput();
   renderAttachmentPreviews();
+  updateVideoEvidenceWarning();
   formStatus.textContent = "";
 });
+
+videoUrlInput?.addEventListener("input", updateVideoEvidenceWarning);
+
+updateVideoEvidenceWarning();

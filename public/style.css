@@ -133,6 +133,43 @@ a {
   gap: 8px;
 }
 
+.attachment-field {
+  margin: 18px 0;
+}
+
+.attachment-picker-frame {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 12px;
+  border: 1px solid #526178;
+  border-radius: 8px;
+  background: #111b2b;
+}
+
+.attachment-picker-frame input[type="file"] {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.attachment-picker-frame > small {
+  color: #94a3b8;
+}
+
+.attachment-picker-frame #attachment-summary {
+  margin: 0;
+}
+
+.notice {
+  padding: 12px 14px;
+  border-left: 4px solid #f59e0b;
+  border-radius: 4px;
+  background: #332b1b;
+}
+
 .selected-attachment {
   display: grid;
   grid-template-columns: 64px minmax(0, 1fr) 36px;

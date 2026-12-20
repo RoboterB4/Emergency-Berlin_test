@@ -508,6 +508,16 @@ async function handleCreateReport(request, env) {
     validatedFiles.push({ file, format });
   }
 
+  if (
+    !videoLink &&
+    !validatedFiles.some(({ format }) => format.type.startsWith("video/"))
+  ) {
+    return json(
+      { error: "Zum Absenden brauchst du mindestens ein Video oder einen Video-Link. Ein Bild allein reicht nicht als Beweis." },
+      400
+    );
+  }
+
   try {
     for (const [index, { file, format }] of validatedFiles.entries()) {
       const path = `${reportId}/${index}.${format.extension}`;

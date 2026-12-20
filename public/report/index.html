@@ -39,20 +39,25 @@
           <textarea id="details" name="details" minlength="10" maxlength="1000" required></textarea>
         </p>
 
-        <p>
+        <div class="attachment-field">
           <label for="attachments">Dateien als Beweis anhängen (optional)</label>
-          <input
-            id="attachments"
-            name="attachments"
-            type="file"
-            accept="image/jpeg,image/png,image/webp,application/pdf,video/mp4,video/webm"
-            multiple
-          >
-          <small>Bis zu 3 Dateien gleichzeitig, zusammen maximal 10 MB. Erlaubt: JPG, PNG, WebP, PDF, MP4 und WebM.</small>
-        </p>
+          <div class="attachment-picker-frame">
+            <input
+              id="attachments"
+              name="attachments"
+              type="file"
+              accept="image/jpeg,image/png,image/webp,application/pdf,video/mp4,video/webm"
+              multiple
+            >
+            <small>Bis zu 3 Dateien gleichzeitig, zusammen maximal 10 MB. Erlaubt: JPG, PNG, WebP, PDF, MP4 und WebM.</small>
+            <p id="attachment-summary" aria-live="polite"></p>
+            <div id="attachment-previews" class="attachment-previews" aria-label="Ausgewählte Anhänge"></div>
+          </div>
+        </div>
 
-        <p id="attachment-summary" aria-live="polite"></p>
-        <div id="attachment-previews" class="attachment-previews" aria-label="Ausgewählte Anhänge"></div>
+        <p class="notice" id="video-evidence-warning" role="status">
+          Für eine Meldung ist mindestens ein Video erforderlich. Ein Bild allein ist kein ausreichender Beweis. Hänge ein Video an oder füge einen Video-Link ein.
+        </p>
 
         <p>
           <label for="video-url">Video-Link (optional)</label>
