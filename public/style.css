@@ -364,6 +364,10 @@ a {
     min-height: calc(100vh - 48px);
   }
 
+  .site-footer {
+    margin-top: 48px;
+  }
+
   .footer-panel {
     min-height: 198px;
     padding: 20px 18px;

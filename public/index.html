@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta
     name="description"
     content="Entdecke Emergency Berlin und melde Regelverstöße im Spiel."
@@ -321,10 +321,10 @@
 
       .site-header {
         width: 100%;
-        min-height: 68px;
+        min-height: calc(68px + env(safe-area-inset-top, 0px));
         justify-content: space-between;
         gap: 0;
-        padding: 0 18px;
+        padding: env(safe-area-inset-top, 0px) 18px 0;
       }
 
       .brand img {
