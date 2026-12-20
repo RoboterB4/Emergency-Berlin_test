@@ -11,6 +11,10 @@ body {
   font-family: Arial, sans-serif;
 }
 
+body.subpage main {
+  min-height: calc(100vh - 96px);
+}
+
 main,
 body > form,
 body > section {
@@ -52,6 +56,47 @@ textarea {
   background: #111b2b;
   color: #ffffff;
   font: inherit;
+}
+
+input[type="radio"] {
+  width: auto;
+  margin: 0;
+  padding: 0;
+  accent-color: #3b82f6;
+}
+
+fieldset.reason-fieldset {
+  min-width: 0;
+  margin: 18px 0;
+  padding: 0;
+  border: 0;
+}
+
+.reason-fieldset legend {
+  margin-bottom: 8px;
+  font-weight: bold;
+}
+
+.reason-options {
+  display: grid;
+  gap: 8px;
+}
+
+.reason-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid #526178;
+  border-radius: 8px;
+  background: #111b2b;
+  cursor: pointer;
+}
+
+.reason-option:has(input:checked) {
+  border-color: #3b82f6;
+  background: #1e3a5f;
 }
 
 textarea {
@@ -313,6 +358,10 @@ a {
   body > section {
     margin: 16px auto;
     padding: 20px;
+  }
+
+  body.subpage main {
+    min-height: calc(100vh - 48px);
   }
 
   .footer-panel {

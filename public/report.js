@@ -11,6 +11,8 @@ const videoLinkHint = document.querySelector("#video-link-hint");
 const MAX_FILES = 3;
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 const MAX_TOTAL_SIZE = 10 * 1024 * 1024;
+const DRAFT_DATABASE = "emergency-berlin-report-drafts";
+const DRAFT_STORE = "drafts";
 const ALLOWED_TYPES = new Set([
   "image/jpeg",
   "image/png",
@@ -23,6 +25,91 @@ let selectedFiles = [];
 let previewUrls = [];
 let videoLinkValidity = "empty";
 let videoLinkFocused = false;
+let draftDatabasePromise;
+
+function getDraftId() {
+  try {
+    let id = sessionStorage.getItem("report-draft-id");
+    if (!id) {
+      id = crypto.randomUUID();
+      sessionStorage.setItem("report-draft-id", id);
+    }
+    return id;
+  } catch (error) {
+    console.error("Could not access the report draft session:", error);
+    return crypto.randomUUID();
+  }
+}
+
+const draftId = getDraftId();
+
+function openDraftDatabase() {
+  if (!draftDatabasePromise) {
+    draftDatabasePromise = new Promise((resolve, reject) => {
+      const request = indexedDB.open(DRAFT_DATABASE, 1);
+      request.onupgradeneeded = () => {
+        request.result.createObjectStore(DRAFT_STORE, { keyPath: "id" });
+      };
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error || new Error("IndexedDB could not be opened."));
+    }).catch((error) => {
+      draftDatabasePromise = undefined;
+      throw error;
+    });
+  }
+
+  return draftDatabasePromise;
+}
+
+async function saveDraftFiles(files = selectedFiles) {
+  const database = await openDraftDatabase();
+  await new Promise((resolve, reject) => {
+    const transaction = database.transaction(DRAFT_STORE, "readwrite");
+    const store = transaction.objectStore(DRAFT_STORE);
+
+    if (files.length) {
+      store.put({ id: draftId, files: [...files] });
+    } else {
+      store.delete(draftId);
+    }
+
+    transaction.oncomplete = resolve;
+    transaction.onerror = () =>
+      reject(transaction.error || new Error("The attachment draft could not be saved."));
+    transaction.onabort = () =>
+      reject(transaction.error || new Error("Saving the attachment draft was aborted."));
+  });
+}
+
+async function readDraftFiles() {
+  const database = await openDraftDatabase();
+  return new Promise((resolve, reject) => {
+    const transaction = database.transaction(DRAFT_STORE, "readonly");
+    const request = transaction.objectStore(DRAFT_STORE).get(draftId);
+    request.onsuccess = () => resolve(request.result?.files || []);
+    request.onerror = () =>
+      reject(request.error || new Error("The attachment draft could not be read."));
+  });
+}
+
+async function removeDraftFiles() {
+  const database = await openDraftDatabase();
+  await new Promise((resolve, reject) => {
+    const transaction = database.transaction(DRAFT_STORE, "readwrite");
+    transaction.objectStore(DRAFT_STORE).delete(draftId);
+    transaction.oncomplete = resolve;
+    transaction.onerror = () =>
+      reject(transaction.error || new Error("The attachment draft could not be removed."));
+    transaction.onabort = () =>
+      reject(transaction.error || new Error("Removing the attachment draft was aborted."));
+  });
+}
+
+function showDraftPersistenceError(error) {
+  console.error("Could not persist report attachment draft:", error);
+  formStatus.textContent =
+    "Der Dateientwurf kann in diesem Browser nicht über ein Neuladen hinweg gespeichert werden.";
+}
 
 function validateVideoLink(value) {
   const rawUrl = value.trim();
@@ -86,6 +173,30 @@ function syncFileInput() {
   attachmentsInput.files = transfer.files;
 }
 
+async function restorePreviewsFromFileInput() {
+  const savedFiles = await readDraftFiles();
+  const files = savedFiles.length ? savedFiles : [...attachmentsInput.files];
+  if (!files.length) return;
+
+  const totalSize = files.reduce((total, file) => total + file.size, 0);
+  if (
+    files.length > MAX_FILES ||
+    files.some((file) => !ALLOWED_TYPES.has(file.type) || file.size > MAX_FILE_SIZE) ||
+    totalSize > MAX_TOTAL_SIZE
+  ) {
+    selectedFiles = [];
+    syncFileInput();
+    await removeDraftFiles();
+    showWarning("Der gespeicherte Datei-Entwurf überschreitet die erlaubten Limits und wurde entfernt.");
+    return;
+  }
+
+  selectedFiles = files;
+  syncFileInput();
+  renderAttachmentPreviews();
+  updateVideoEvidenceWarning();
+}
+
 function renderAttachmentPreviews() {
   for (const url of previewUrls) URL.revokeObjectURL(url);
   previewUrls = [];
@@ -147,6 +258,7 @@ function renderAttachmentPreviews() {
       syncFileInput();
       renderAttachmentPreviews();
       updateVideoEvidenceWarning();
+      saveDraftFiles().catch(showDraftPersistenceError);
       formStatus.textContent = "";
     });
 
@@ -216,6 +328,14 @@ reportForm?.addEventListener("submit", async (event) => {
     reportForm.reset();
     selectedFiles = [];
     renderAttachmentPreviews();
+    try {
+      await removeDraftFiles();
+      sessionStorage.removeItem("report-draft-id");
+    } catch (error) {
+      console.error("Could not clear the submitted report draft:", error);
+      formStatus.textContent =
+        "Meldung gesendet; die lokale Dateivorschau konnte nicht automatisch gelöscht werden.";
+    }
     window.alert("Deine Meldung wurde erfolgreich gesendet.");
     window.location.assign("/");
   } catch {
@@ -266,6 +386,7 @@ attachmentsInput?.addEventListener("change", () => {
   renderAttachmentPreviews();
   updateVideoEvidenceWarning();
   formStatus.textContent = "";
+  saveDraftFiles().catch(showDraftPersistenceError);
 });
 
 videoUrlInput?.addEventListener("focus", () => {
@@ -296,4 +417,8 @@ videoUrlInput?.addEventListener("blur", () => {
   updateVideoEvidenceWarning();
 });
 
+restorePreviewsFromFileInput().catch(showDraftPersistenceError);
+window.addEventListener("pageshow", () => {
+  restorePreviewsFromFileInput().catch(showDraftPersistenceError);
+});
 updateVideoEvidenceWarning();

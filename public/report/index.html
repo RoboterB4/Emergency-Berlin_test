@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="/style.css">
   <script src="/report.js" defer></script>
 </head>
-<body>
+<body class="subpage">
   <main>
     <section class="card">
       <title>Emergency Berlin - Report</title>
@@ -23,15 +23,23 @@
           <input id="spielername" name="target_username" maxlength="50" required>
         </p>
 
-        <p>
-          <label for="grund">Grund</label>
-          <select id="grund" name="reason" required>
-            <option value="">Bitte auswählen</option>
-            <option value="belastigung">Beleidigung oder Belästigung</option>
-            <option value="cheats">Cheats oder Exploits</option>
-            <option value="andere-regel">Andere Regelverletzung</option>
-          </select>
-        </p>
+        <fieldset class="reason-fieldset">
+          <legend>Grund</legend>
+          <div class="reason-options">
+            <label class="reason-option">
+              <input type="radio" name="reason" value="belastigung" required>
+              <span>Beleidigung oder Belästigung</span>
+            </label>
+            <label class="reason-option">
+              <input type="radio" name="reason" value="cheats" required>
+              <span>Cheats oder Exploits</span>
+            </label>
+            <label class="reason-option">
+              <input type="radio" name="reason" value="andere-regel" required>
+              <span>Andere Regelverletzung</span>
+            </label>
+          </div>
+        </fieldset>
 
         <p>
           <label for="details">Was ist passiert?</label>
@@ -49,6 +57,7 @@
               multiple
             >
             <small>Bis zu 3 Dateien gleichzeitig, zusammen maximal 10 MB. Erlaubt: JPG, PNG, WebP, PDF, MP4 und WebM.</small>
+            <small>Ausgewählte Dateien bleiben lokal gespeichert, wenn du die Seite neu lädst. Nach dem Absenden werden sie gelöscht.</small>
             <p id="attachment-summary" aria-live="polite"></p>
             <div id="attachment-previews" class="attachment-previews" aria-label="Ausgewählte Anhänge"></div>
           </div>
