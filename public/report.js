@@ -147,6 +147,52 @@ function validateVideoLink(value) {
     return hasClipId ? "valid" : "invalid";
   }
 
+  if (["tiktok.com", "www.tiktok.com", "m.tiktok.com"].includes(hostname)) {
+    return url.pathname.match(/^\/@[^/]+\/video\/\d{10,25}\/?$/) ? "valid" : "invalid";
+  }
+
+  if (["twitch.tv", "www.twitch.tv", "clips.twitch.tv"].includes(hostname)) {
+    const isClip = hostname === "clips.twitch.tv"
+      ? /^\/[A-Za-z0-9_-]{3,100}\/?$/.test(url.pathname)
+      : /^\/[^/]+\/clip\/[A-Za-z0-9_-]{3,100}\/?$/.test(url.pathname);
+    const isVideo = hostname !== "clips.twitch.tv" && /^\/videos\/\d{1,20}\/?$/.test(url.pathname);
+    return isClip || isVideo ? "valid" : "invalid";
+  }
+
+  if (["vimeo.com", "www.vimeo.com"].includes(hostname)) {
+    return /^\/(?:video\/)?\d{5,15}\/?$/.test(url.pathname) ? "valid" : "invalid";
+  }
+
+  if (["streamable.com", "www.streamable.com"].includes(hostname)) {
+    return /^\/(?:e\/)?[A-Za-z0-9]{4,20}\/?$/.test(url.pathname) ? "valid" : "invalid";
+  }
+
+  if (["instagram.com", "www.instagram.com", "m.instagram.com"].includes(hostname)) {
+    return /^\/(?:reel|reels|p|tv)\/[A-Za-z0-9_-]{5,30}\/?$/.test(url.pathname)
+      ? "valid"
+      : "invalid";
+  }
+
+  if (["dailymotion.com", "www.dailymotion.com", "dai.ly"].includes(hostname)) {
+    const isDaiLy = hostname === "dai.ly" && /^\/[A-Za-z0-9]{5,20}\/?$/.test(url.pathname);
+    const isDailymotion =
+      hostname !== "dai.ly" &&
+      /^\/video\/[A-Za-z0-9]{5,20}(?:_[^/]+)?\/?$/.test(url.pathname);
+    return isDaiLy || isDailymotion ? "valid" : "invalid";
+  }
+
+  if (["rumble.com", "www.rumble.com"].includes(hostname)) {
+    return /^\/v[A-Za-z0-9]+(?:-[^/]+)?\.html$/.test(url.pathname) ? "valid" : "invalid";
+  }
+
+  if (["facebook.com", "www.facebook.com", "m.facebook.com", "fb.watch"].includes(hostname)) {
+    const isVideoPage =
+      hostname === "fb.watch" ||
+      /^\/(?:watch|videos|reel|reels)(?:\/|$)/.test(url.pathname) ||
+      url.searchParams.has("v");
+    return isVideoPage ? "valid" : "invalid";
+  }
+
   return "invalid";
 }
 
@@ -287,13 +333,13 @@ reportForm?.addEventListener("submit", async (event) => {
     files.reduce((total, file) => total + file.size, 0) > MAX_TOTAL_SIZE
   ) {
     showWarning(
-      "Die Dateien dürfen zusammen höchstens 10 MB groß sein. Für größere Videos kannst du oben einen YouTube- oder Medal-Link einfügen."
+      "Die Dateien dürfen zusammen höchstens 10 MB groß sein. Für größere Videos kannst du einen Link von einer unterstützten Plattform einfügen."
     );
     return;
   }
 
   if (videoLinkValidity === "invalid") {
-    videoLinkHint.textContent = "Bitte gib einen gültigen YouTube- oder Medal-Link ein.";
+    videoLinkHint.textContent = "Bitte gib einen gültigen Link von einer unterstützten Video-Plattform ein.";
     showWarning("Der Video-Link sieht ungültig aus. Bitte prüfe ihn vor dem Absenden.");
     videoUrlInput.focus();
     return;
@@ -375,7 +421,7 @@ attachmentsInput?.addEventListener("change", () => {
     totalSize > MAX_TOTAL_SIZE
   ) {
     showWarning(
-      "Die ausgewählten Dateien dürfen zusammen höchstens 10 MB groß sein. Für größere Videos kannst du einen YouTube- oder Medal-Link einfügen."
+      "Die ausgewählten Dateien dürfen zusammen höchstens 10 MB groß sein. Für größere Videos kannst du einen Link von einer unterstützten Plattform einfügen."
     );
     syncFileInput();
     return;
@@ -404,7 +450,7 @@ videoUrlInput?.addEventListener("blur", () => {
   videoLinkValidity = validateVideoLink(videoUrlInput.value);
 
   if (videoLinkValidity === "invalid") {
-    const message = "Der Video-Link ist ungültig. Bitte verwende einen gültigen YouTube- oder Medal-Link.";
+    const message = "Der Video-Link ist ungültig oder wird nicht unterstützt. Bitte prüfe ihn.";
     videoLinkHint.textContent = message;
     if (!selectedFiles.some((file) => file.type.startsWith("video/"))) {
       videoEvidenceWarning.hidden = false;

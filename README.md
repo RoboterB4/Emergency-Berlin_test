@@ -11,7 +11,8 @@ Für die Erhöhung des Uploadlimits auf insgesamt 10 MB muss außerdem
 
 Pro Meldung sind bis zu drei Dateien mit zusammen maximal 10 MB erlaubt: JPG,
 PNG, WebP, PDF, MP4 oder WebM. Anhänge sind privat und werden im Adminbereich über
-zeitlich begrenzte Links angezeigt. Für größere Videos kann ein YouTube- oder
-Medal.tv-Link eingereicht werden; die Vorschau erscheint im Adminbereich. Jede
-Meldung muss mindestens ein Video als Datei oder Link enthalten; Bilder allein
-gelten nicht als ausreichender Beweis.
+zeitlich begrenzte Links angezeigt. Für größere Videos werden Video-Links von
+YouTube, TikTok, Medal, Twitch, Vimeo, Streamable, Instagram, Dailymotion,
+Rumble und Facebook akzeptiert und im Adminbereich eingebettet. Jede Meldung
+muss mindestens ein Video als Datei oder Link enthalten; Bilder allein gelten
+nicht als ausreichender Beweis.

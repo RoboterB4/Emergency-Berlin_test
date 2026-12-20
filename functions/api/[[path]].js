@@ -68,7 +68,7 @@ const ATTACHMENT_FORMATS = [
   },
 ];
 
-function parseVideoLink(value) {
+function parseVideoLink(value, parentDomain) {
   const rawUrl = typeof value === "string" ? value.trim() : "";
   if (!rawUrl) return null;
   if (rawUrl.length > MAX_VIDEO_URL_LENGTH) return false;
@@ -112,6 +112,56 @@ function parseVideoLink(value) {
       url.pathname.match(/^\/clip\/([A-Za-z0-9_-]{6,80})(?:\/|$)/)?.[1];
     if (!clipId) return false;
     embedUrl = `https://medal.tv/clip/${clipId}`;
+  } else if (["tiktok.com", "www.tiktok.com", "m.tiktok.com"].includes(hostname)) {
+    const videoId = url.pathname.match(/^\/@[^/]+\/video\/(\d{10,25})\/?$/)?.[1];
+    if (!videoId) return false;
+    embedUrl = `https://www.tiktok.com/player/v1/${videoId}`;
+  } else if (["twitch.tv", "www.twitch.tv", "clips.twitch.tv"].includes(hostname)) {
+    const clipId = hostname === "clips.twitch.tv"
+      ? url.pathname.match(/^\/([A-Za-z0-9_-]{3,100})\/?$/)?.[1]
+      : url.pathname.match(/^\/[^/]+\/clip\/([A-Za-z0-9_-]{3,100})\/?$/)?.[1];
+    const videoId = hostname !== "clips.twitch.tv"
+      ? url.pathname.match(/^\/videos\/(\d{1,20})\/?$/)?.[1]
+      : null;
+
+    if ((!clipId && !videoId) || !parentDomain) return false;
+    const playerUrl = new URL(
+      clipId ? "https://clips.twitch.tv/embed" : "https://player.twitch.tv/"
+    );
+    if (clipId) playerUrl.searchParams.set("clip", clipId);
+    if (videoId) playerUrl.searchParams.set("video", `v${videoId}`);
+    playerUrl.searchParams.set("parent", parentDomain);
+    embedUrl = playerUrl.toString();
+  } else if (["vimeo.com", "www.vimeo.com"].includes(hostname)) {
+    const videoId = url.pathname.match(/^\/(?:video\/)?(\d{5,15})\/?$/)?.[1];
+    if (!videoId) return false;
+    embedUrl = `https://player.vimeo.com/video/${videoId}`;
+  } else if (["streamable.com", "www.streamable.com"].includes(hostname)) {
+    const videoId = url.pathname.match(/^\/(?:e\/)?([A-Za-z0-9]{4,20})\/?$/)?.[1];
+    if (!videoId) return false;
+    embedUrl = `https://streamable.com/e/${videoId}`;
+  } else if (["instagram.com", "www.instagram.com", "m.instagram.com"].includes(hostname)) {
+    const videoId = url.pathname.match(/^\/(?:reel|reels|p|tv)\/([A-Za-z0-9_-]{5,30})\/?$/)?.[1];
+    if (!videoId) return false;
+    const mediaPath = url.pathname.split("/").filter(Boolean)[0] === "p" ? "p" : "reel";
+    embedUrl = `https://www.instagram.com/${mediaPath}/${videoId}/embed`;
+  } else if (["dailymotion.com", "www.dailymotion.com", "dai.ly"].includes(hostname)) {
+    const videoId = hostname === "dai.ly"
+      ? url.pathname.match(/^\/([A-Za-z0-9]{5,20})\/?$/)?.[1]
+      : url.pathname.match(/^\/video\/([A-Za-z0-9]{5,20})(?:_[^/]+)?\/?$/)?.[1];
+    if (!videoId) return false;
+    embedUrl = `https://www.dailymotion.com/embed/video/${videoId}`;
+  } else if (["rumble.com", "www.rumble.com"].includes(hostname)) {
+    const videoId = url.pathname.match(/^\/(v[A-Za-z0-9]+)(?:-[^/]+)?\.html$/)?.[1];
+    if (!videoId) return false;
+    embedUrl = `https://rumble.com/embed/${videoId}/`;
+  } else if (["facebook.com", "www.facebook.com", "m.facebook.com", "fb.watch"].includes(hostname)) {
+    const isVideoPage =
+      hostname === "fb.watch" ||
+      /^\/(?:watch|videos|reel|reels)(?:\/|$)/.test(url.pathname) ||
+      url.searchParams.has("v");
+    if (!isVideoPage) return false;
+    embedUrl = `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(url.toString())}&show_text=false`;
   } else {
     return false;
   }
@@ -458,13 +508,13 @@ async function handleCreateReport(request, env) {
   }
 
   if (body.video_url !== undefined && body.video_url !== null && typeof body.video_url !== "string") {
-    return json({ error: "Bitte gib einen gültigen YouTube- oder Medal-Link ein." }, 400);
+    return json({ error: "Bitte gib einen gültigen Link von einer unterstützten Video-Plattform ein." }, 400);
   }
 
-  const videoLink = parseVideoLink(body.video_url);
+  const videoLink = parseVideoLink(body.video_url, new URL(request.url).hostname);
   if (videoLink === false) {
     return json(
-      { error: "Bitte gib einen gültigen YouTube- oder Medal-Link ein." },
+      { error: "Bitte gib einen gültigen Link von einer unterstützten Video-Plattform ein." },
       400
     );
   }
@@ -610,7 +660,7 @@ async function handleAdminReports(request, env) {
 
   const reportsWithSignedAttachments = await Promise.all(
     reports.map(async (report) => {
-      const videoLink = parseVideoLink(report.video_url);
+      const videoLink = parseVideoLink(report.video_url, new URL(request.url).hostname);
       return {
         ...report,
         video_url: videoLink && videoLink.url,
