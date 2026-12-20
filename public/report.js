@@ -7,6 +7,7 @@ const attachmentSummary = document.querySelector("#attachment-summary");
 const attachmentPreviews = document.querySelector("#attachment-previews");
 const videoUrlInput = document.querySelector("#video-url");
 const videoEvidenceWarning = document.querySelector("#video-evidence-warning");
+const videoLinkHint = document.querySelector("#video-link-hint");
 const MAX_FILES = 3;
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 const MAX_TOTAL_SIZE = 10 * 1024 * 1024;
@@ -20,13 +21,63 @@ const ALLOWED_TYPES = new Set([
 ]);
 let selectedFiles = [];
 let previewUrls = [];
+let videoLinkValidity = "empty";
+let videoLinkFocused = false;
 
-function hasVideoEvidence(files = selectedFiles, videoUrl = videoUrlInput.value) {
-  return files.some((file) => file.type.startsWith("video/")) || videoUrl.trim().length > 0;
+function validateVideoLink(value) {
+  const rawUrl = value.trim();
+  if (!rawUrl) return "empty";
+
+  let url;
+  try {
+    url = new URL(rawUrl);
+  } catch {
+    return "invalid";
+  }
+
+  if (url.protocol !== "https:" || url.username || url.password || url.port) {
+    return "invalid";
+  }
+
+  const hostname = url.hostname.toLowerCase();
+  if (["youtube.com", "www.youtube.com", "m.youtube.com"].includes(hostname)) {
+    const videoId =
+      url.pathname === "/watch"
+        ? url.searchParams.get("v")
+        : url.pathname.match(/^\/(?:shorts|embed|live)\/([A-Za-z0-9_-]{11})(?:\/|$)/)?.[1];
+    return videoId && /^[A-Za-z0-9_-]{11}$/.test(videoId) ? "valid" : "invalid";
+  }
+
+  if (["youtu.be", "www.youtu.be"].includes(hostname)) {
+    const videoId = url.pathname.split("/").filter(Boolean)[0];
+    return videoId && /^[A-Za-z0-9_-]{11}$/.test(videoId) ? "valid" : "invalid";
+  }
+
+  if (["medal.tv", "www.medal.tv"].includes(hostname)) {
+    const hasClipId =
+      /^\/games\/[^/]+\/clips\/[A-Za-z0-9_-]{6,80}(?:\/|$)/.test(url.pathname) ||
+      /^\/clip\/[A-Za-z0-9_-]{6,80}(?:\/|$)/.test(url.pathname);
+    return hasClipId ? "valid" : "invalid";
+  }
+
+  return "invalid";
+}
+
+function hasVideoEvidence(files = selectedFiles) {
+  return (
+    files.some((file) => file.type.startsWith("video/")) ||
+    videoLinkValidity === "valid" ||
+    (videoLinkFocused && videoUrlInput.value.trim().length > 0)
+  );
 }
 
 function updateVideoEvidenceWarning() {
   videoEvidenceWarning.hidden = hasVideoEvidence();
+}
+
+function showWarning(message) {
+  formStatus.textContent = message;
+  window.alert(message);
 }
 
 function syncFileInput() {
@@ -95,6 +146,7 @@ function renderAttachmentPreviews() {
       selectedFiles = selectedFiles.filter((_, fileIndex) => fileIndex !== index);
       syncFileInput();
       renderAttachmentPreviews();
+      updateVideoEvidenceWarning();
       formStatus.textContent = "";
     });
 
@@ -109,12 +161,12 @@ reportForm?.addEventListener("submit", async (event) => {
   const files = selectedFiles;
 
   if (files.length > MAX_FILES) {
-    formStatus.textContent = `Du kannst höchstens ${MAX_FILES} Dateien anhängen.`;
+    showWarning(`Du kannst höchstens ${MAX_FILES} Dateien anhängen.`);
     return;
   }
 
   if (files.some((file) => !ALLOWED_TYPES.has(file.type))) {
-    formStatus.textContent = "Bitte wähle nur JPG-, PNG-, WebP-, PDF-, MP4- oder WebM-Dateien aus.";
+    showWarning("Bitte wähle nur JPG-, PNG-, WebP-, PDF-, MP4- oder WebM-Dateien aus.");
     return;
   }
 
@@ -122,15 +174,24 @@ reportForm?.addEventListener("submit", async (event) => {
     files.some((file) => file.size > MAX_FILE_SIZE) ||
     files.reduce((total, file) => total + file.size, 0) > MAX_TOTAL_SIZE
   ) {
-    formStatus.textContent =
-      "Die Dateien dürfen zusammen höchstens 10 MB groß sein. Für größere Videos kannst du oben einen YouTube- oder Medal-Link einfügen.";
+    showWarning(
+      "Die Dateien dürfen zusammen höchstens 10 MB groß sein. Für größere Videos kannst du oben einen YouTube- oder Medal-Link einfügen."
+    );
     return;
   }
 
-  if (!hasVideoEvidence(files, formData.get("video_url") || "")) {
+  if (videoLinkValidity === "invalid") {
+    videoLinkHint.textContent = "Bitte gib einen gültigen YouTube- oder Medal-Link ein.";
+    showWarning("Der Video-Link sieht ungültig aus. Bitte prüfe ihn vor dem Absenden.");
+    videoUrlInput.focus();
+    return;
+  }
+
+  if (!hasVideoEvidence(files)) {
     updateVideoEvidenceWarning();
-    formStatus.textContent =
-      "Zum Absenden brauchst du mindestens ein Video oder einen Video-Link. Ein Bild allein reicht nicht als Beweis.";
+    showWarning(
+      "Zum Absenden brauchst du mindestens ein Video oder einen Video-Link. Ein Bild allein reicht nicht als Beweis."
+    );
     videoEvidenceWarning.hidden = false;
     return;
   }
@@ -175,14 +236,15 @@ attachmentsInput?.addEventListener("change", () => {
   const nextFiles = [...selectedFiles, ...incomingFiles];
 
   if (nextFiles.length > MAX_FILES) {
-    formStatus.textContent = `Du kannst insgesamt höchstens ${MAX_FILES} Dateien anhängen.`;
+    showWarning(`Du kannst insgesamt höchstens ${MAX_FILES} Dateien anhängen.`);
     syncFileInput();
     return;
   }
 
   if (nextFiles.some((file) => !ALLOWED_TYPES.has(file.type))) {
-    formStatus.textContent =
-      "Bitte wähle nur JPG-, PNG-, WebP-, PDF-, MP4- oder WebM-Dateien aus.";
+    showWarning(
+      "Bitte wähle nur JPG-, PNG-, WebP-, PDF-, MP4- oder WebM-Dateien aus."
+    );
     syncFileInput();
     return;
   }
@@ -192,8 +254,9 @@ attachmentsInput?.addEventListener("change", () => {
     nextFiles.some((file) => file.size > MAX_FILE_SIZE) ||
     totalSize > MAX_TOTAL_SIZE
   ) {
-    formStatus.textContent =
-      "Die ausgewählten Dateien dürfen zusammen höchstens 10 MB groß sein. Für größere Videos kannst du einen YouTube- oder Medal-Link einfügen.";
+    showWarning(
+      "Die ausgewählten Dateien dürfen zusammen höchstens 10 MB groß sein. Für größere Videos kannst du einen YouTube- oder Medal-Link einfügen."
+    );
     syncFileInput();
     return;
   }
@@ -205,6 +268,32 @@ attachmentsInput?.addEventListener("change", () => {
   formStatus.textContent = "";
 });
 
-videoUrlInput?.addEventListener("input", updateVideoEvidenceWarning);
+videoUrlInput?.addEventListener("focus", () => {
+  videoLinkFocused = true;
+});
+
+videoUrlInput?.addEventListener("input", () => {
+  videoLinkValidity = validateVideoLink(videoUrlInput.value);
+  videoLinkHint.textContent = "";
+  updateVideoEvidenceWarning();
+});
+
+videoUrlInput?.addEventListener("blur", () => {
+  videoLinkFocused = false;
+  videoLinkValidity = validateVideoLink(videoUrlInput.value);
+
+  if (videoLinkValidity === "invalid") {
+    const message = "Der Video-Link ist ungültig. Bitte verwende einen gültigen YouTube- oder Medal-Link.";
+    videoLinkHint.textContent = message;
+    if (!selectedFiles.some((file) => file.type.startsWith("video/"))) {
+      videoEvidenceWarning.hidden = false;
+    }
+    window.alert(message);
+  } else {
+    videoLinkHint.textContent = "";
+  }
+
+  updateVideoEvidenceWarning();
+});
 
 updateVideoEvidenceWarning();

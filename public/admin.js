@@ -71,7 +71,7 @@ function addAttachmentPreview(parent, attachment) {
     image.alt = `Vorschau: ${attachment.name}`;
     image.loading = "lazy";
     parent.appendChild(image);
-  } else if (attachment.type?.startsWith("video/")) {
+  } else if (type.startsWith("video/")) {
     const video = document.createElement("video");
     video.className = "attachment-preview";
     video.controls = true;

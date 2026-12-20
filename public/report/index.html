@@ -14,8 +14,7 @@
     <section class="card">
       <title>Emergency Berlin - Report</title>
       <p class="notice">
-        Dev-Version: Schreibe keine Passwörter, Kontaktdaten oder privaten Angaben
-        in dieses Formular.
+        Schreibe keine Passwörter, Kontaktdaten oder privaten Angaben in dieses Formular.
       </p>
 
       <form id="report-form">
@@ -69,14 +68,30 @@
             placeholder="https://youtu.be/... oder https://medal.tv/..."
           >
           <small>Wenn dein Video zu groß ist, füge hier einen YouTube- oder Medal-Link ein.</small>
+          <small id="video-link-hint" class="video-link-hint" aria-live="polite"></small>
         </p>
 
-        <button type="submit">Dev-Meldung senden</button>
+        <button type="submit">Meldung senden</button>
       </form>
 
       <p id="form-status" role="status" aria-live="polite"></p>
       <a href="/">Zurück zur Startseite</a>
     </section>
   </main>
+  <footer class="site-footer" id="informationen">
+    <div class="footer-panel">
+      <nav class="footer-links" aria-label="Weitere Informationen">
+        <a href="#impressum">Impressum</a>
+      </nav>
+    </div>
+  </footer>
+  <dialog class="imprint-dialog" id="impressum" aria-labelledby="impressum-heading">
+    <h2 id="impressum-heading">Impressum</h2>
+    <p>Angaben zum Impressum werden ergänzt.</p>
+    <form method="dialog">
+      <button class="dialog-close" type="submit">Schließen</button>
+    </form>
+  </dialog>
+  <script src="/footer.js" defer></script>
 </body>
 </html>

@@ -232,6 +232,71 @@ a {
   background: #b91c1c;
 }
 
+.site-footer {
+  width: 100vw;
+  margin-left: calc(50% - 50vw);
+  color: #d1d5db;
+  background: #374151;
+}
+
+.footer-panel {
+  display: flex;
+  width: 100%;
+  min-height: 210px;
+  align-items: center;
+  margin: 0;
+  padding: 24px;
+  background: #374151;
+}
+
+.footer-links {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+
+.footer-links a {
+  color: #d1d5db;
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.footer-links a:hover {
+  color: #fff;
+}
+
+.imprint-dialog {
+  width: min(420px, calc(100% - 32px));
+  padding: 26px;
+  border: 1px solid #cbd5e1;
+  border-radius: 18px;
+  color: #172033;
+  box-shadow: 0 24px 70px rgb(15 23 42 / 30%);
+}
+
+.imprint-dialog::backdrop {
+  background: rgb(2 6 23 / 65%);
+  backdrop-filter: blur(4px);
+}
+
+.imprint-dialog h2 {
+  margin: 0 0 8px;
+  color: #172033;
+  font-size: 1.25rem;
+}
+
+.imprint-dialog p {
+  margin: 0;
+  color: #475569;
+}
+
+.dialog-close {
+  margin-top: 22px;
+  padding: 9px 16px;
+  border-radius: 999px;
+  background: #1e293b;
+}
+
 #error,
 .message,
 #message {
@@ -248,5 +313,10 @@ a {
   body > section {
     margin: 16px auto;
     padding: 20px;
+  }
+
+  .footer-panel {
+    min-height: 198px;
+    padding: 20px 18px;
   }
 }

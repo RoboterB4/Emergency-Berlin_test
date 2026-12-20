@@ -8,12 +8,11 @@
   <link rel="icon" type="image/svg+xml" href="/favicon.png">
   <link rel="stylesheet" href="/style.css">
   <script src="/admin.js" defer></script>
+  <script src="/footer.js" defer></script>
 </head>
 <body>
   <main>
     <section class="card">
-      <title>Emergency Berlin - Admin</title>
-
       <form id="login-form">
         <label for="password">Admin-Passwort</label>
         <input
@@ -39,5 +38,19 @@
       <p><a href="/">Zurück zur Startseite</a></p>
     </section>
   </main>
+  <footer class="site-footer" id="informationen">
+    <div class="footer-panel">
+      <nav class="footer-links" aria-label="Weitere Informationen">
+        <a href="#impressum">Impressum</a>
+      </nav>
+    </div>
+  </footer>
+  <dialog class="imprint-dialog" id="impressum" aria-labelledby="impressum-heading">
+    <h2 id="impressum-heading">Impressum</h2>
+    <p>Angaben zum Impressum werden ergänzt.</p>
+    <form method="dialog">
+      <button class="dialog-close" type="submit">Schließen</button>
+    </form>
+  </dialog>
 </body>
 </html>

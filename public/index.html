@@ -479,7 +479,6 @@
     const header = document.querySelector(".site-header");
     const menuToggle = document.querySelector(".menu-toggle");
     const navigation = document.querySelector("#primary-navigation");
-    const imprintDialog = document.querySelector("#impressum");
 
     function setMenuOpen(open) {
       header.classList.toggle("menu-open", open);
@@ -495,11 +494,6 @@
       if (event.target.closest("a")) setMenuOpen(false);
     });
 
-    document.querySelector('.footer-links a[href="#impressum"]').addEventListener("click", (event) => {
-      event.preventDefault();
-      imprintDialog.showModal();
-    });
-
     document.addEventListener("keydown", (event) => {
       if (event.key === "Escape" && menuToggle.getAttribute("aria-expanded") === "true") {
         setMenuOpen(false);
@@ -507,5 +501,6 @@
       }
     });
   </script>
+  <script src="/footer.js" defer></script>
 </body>
 </html>
