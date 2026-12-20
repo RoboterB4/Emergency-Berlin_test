@@ -58,6 +58,24 @@ async function loadReports() {
     addText(card, "p", report.details);
     addText(card, "small", `Erstellt: ${new Date(report.created_at).toLocaleString("de-DE")}`);
 
+    if (report.attachments?.length) {
+      addText(card, "h4", "Anhänge");
+      const attachmentList = document.createElement("ul");
+
+      for (const attachment of report.attachments) {
+        const item = document.createElement("li");
+        const link = document.createElement("a");
+        link.href = attachment.url;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.textContent = attachment.name;
+        item.appendChild(link);
+        attachmentList.appendChild(item);
+      }
+
+      card.appendChild(attachmentList);
+    }
+
     const accept = document.createElement("button");
     accept.type = "button";
     accept.textContent = "Annehmen";

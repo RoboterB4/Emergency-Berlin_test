@@ -1,5 +1,71 @@
 const COOKIE_NAME = "__Host-admin_session";
 const SESSION_SECONDS = 30 * 60;
+const ATTACHMENT_BUCKET = "report-attachments";
+const MAX_ATTACHMENT_COUNT = 3;
+const MAX_ATTACHMENT_SIZE = 5 * 1024 * 1024;
+const MAX_ATTACHMENT_TOTAL_SIZE = 15 * 1024 * 1024;
+
+const ATTACHMENT_FORMATS = [
+  {
+    type: "image/jpeg",
+    extension: "jpg",
+    matches: (bytes) => bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff,
+  },
+  {
+    type: "image/png",
+    extension: "png",
+    matches: (bytes) =>
+      bytes[0] === 0x89 &&
+      bytes[1] === 0x50 &&
+      bytes[2] === 0x4e &&
+      bytes[3] === 0x47 &&
+      bytes[4] === 0x0d &&
+      bytes[5] === 0x0a &&
+      bytes[6] === 0x1a &&
+      bytes[7] === 0x0a,
+  },
+  {
+    type: "image/webp",
+    extension: "webp",
+    matches: (bytes) =>
+      bytes[0] === 0x52 &&
+      bytes[1] === 0x49 &&
+      bytes[2] === 0x46 &&
+      bytes[3] === 0x46 &&
+      bytes[8] === 0x57 &&
+      bytes[9] === 0x45 &&
+      bytes[10] === 0x42 &&
+      bytes[11] === 0x50,
+  },
+  {
+    type: "application/pdf",
+    extension: "pdf",
+    matches: (bytes) =>
+      bytes[0] === 0x25 &&
+      bytes[1] === 0x50 &&
+      bytes[2] === 0x44 &&
+      bytes[3] === 0x46 &&
+      bytes[4] === 0x2d,
+  },
+  {
+    type: "video/mp4",
+    extension: "mp4",
+    matches: (bytes) =>
+      bytes[4] === 0x66 &&
+      bytes[5] === 0x74 &&
+      bytes[6] === 0x79 &&
+      bytes[7] === 0x70,
+  },
+  {
+    type: "video/webm",
+    extension: "webm",
+    matches: (bytes) =>
+      bytes[0] === 0x1a &&
+      bytes[1] === 0x45 &&
+      bytes[2] === 0xdf &&
+      bytes[3] === 0xa3,
+  },
+];
 
 class SupabaseError extends Error {
   constructor(status, path) {
@@ -272,9 +338,32 @@ async function handleCreateReport(request, env) {
   }
 
   let body;
+  let files = [];
   try {
-    body = await request.json();
+    if (request.headers.get("Content-Type")?.includes("multipart/form-data")) {
+      const formData = await request.formData();
+      body = {
+        target_username: formData.get("target_username"),
+        reason: formData.get("reason"),
+        details: formData.get("details"),
+      };
+      const attachmentEntries = formData.getAll("attachments");
+
+      if (attachmentEntries.some((entry) => typeof entry === "string")) {
+        return json({ error: "Ungültiger Dateianhang." }, 400);
+      }
+
+      files = attachmentEntries.filter((file) => file.size > 0);
+    } else if (request.headers.get("Content-Type")?.includes("application/json")) {
+      body = await request.json();
+    } else {
+      return json({ error: "Ungültige Anfrage." }, 400);
+    }
   } catch {
+    return json({ error: "Ungültige Anfrage." }, 400);
+  }
+
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
     return json({ error: "Ungültige Anfrage." }, 400);
   }
 
@@ -314,18 +403,120 @@ async function handleCreateReport(request, env) {
     );
   }
 
-  await supabase(env, "/rest/v1/reports", {
-    method: "POST",
-    headers: { Prefer: "return=minimal" },
-    body: JSON.stringify({
-      target_username: targetUsername,
-      reason,
-      details,
-      status: "pending",
-    }),
-  });
+  if (files.length > MAX_ATTACHMENT_COUNT) {
+    return json(
+      { error: `Du kannst höchstens ${MAX_ATTACHMENT_COUNT} Dateien anhängen.` },
+      400
+    );
+  }
+
+  if (files.some((file) => file.size > MAX_ATTACHMENT_SIZE)) {
+    return json({ error: "Jede Datei darf höchstens 5 MB groß sein." }, 400);
+  }
+
+  if (files.reduce((total, file) => total + file.size, 0) > MAX_ATTACHMENT_TOTAL_SIZE) {
+    return json(
+      { error: "Die Dateien dürfen zusammen höchstens 15 MB groß sein." },
+      400
+    );
+  }
+
+  const reportId = crypto.randomUUID();
+  const uploadedObjects = [];
+  const attachments = [];
+  const validatedFiles = [];
+
+  for (const file of files) {
+    const signature = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+    const format = ATTACHMENT_FORMATS.find((candidate) =>
+      candidate.matches(signature)
+    );
+
+    if (!format || (file.type && file.type !== format.type)) {
+      return json(
+        { error: `Der Dateityp von „${file.name}“ wird nicht unterstützt.` },
+        400
+      );
+    }
+
+    validatedFiles.push({ file, format });
+  }
+
+  try {
+    for (const [index, { file, format }] of validatedFiles.entries()) {
+      const path = `${reportId}/${index}.${format.extension}`;
+      const encodedPath = path.split("/").map(encodeURIComponent).join("/");
+      const content = await file.arrayBuffer();
+
+      await supabase(env, `/storage/v1/object/${ATTACHMENT_BUCKET}/${encodedPath}`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${env.SUPABASE_SECRET_KEY}`,
+          "Content-Type": format.type,
+          "x-upsert": "false",
+        },
+        body: content,
+      });
+
+      uploadedObjects.push(path);
+      attachments.push({
+        path,
+        name: file.name.replace(/[\u0000-\u001f\u007f/\\]/g, "_").slice(0, 100) || "Anhang",
+      });
+    }
+
+    await supabase(env, "/rest/v1/reports", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${env.SUPABASE_SECRET_KEY}`,
+        Prefer: "return=minimal",
+      },
+      body: JSON.stringify({
+        id: reportId,
+        target_username: targetUsername,
+        reason,
+        details,
+        attachments,
+        status: "pending",
+      }),
+    });
+  } catch (error) {
+    if (uploadedObjects.length) {
+      try {
+        await supabase(env, `/storage/v1/object/${ATTACHMENT_BUCKET}`, {
+          method: "DELETE",
+          headers: { Authorization: `Bearer ${env.SUPABASE_SECRET_KEY}` },
+          body: JSON.stringify({ prefixes: uploadedObjects }),
+        });
+      } catch (cleanupError) {
+        console.error("Could not remove orphaned report attachments:", cleanupError);
+      }
+    }
+
+    throw error;
+  }
 
   return json({ ok: true });
+}
+
+async function signedAttachmentUrl(env, path) {
+  const encodedPath = path.split("/").map(encodeURIComponent).join("/");
+  const result = await supabase(
+    env,
+    `/storage/v1/object/sign/${ATTACHMENT_BUCKET}/${encodedPath}`,
+    {
+      method: "POST",
+      headers: { Authorization: `Bearer ${env.SUPABASE_SECRET_KEY}` },
+      body: JSON.stringify({ expiresIn: 600 }),
+    }
+  );
+  const signedPath = result?.signedURL;
+
+  if (typeof signedPath !== "string" || !signedPath.startsWith("/")) {
+    throw new Error("Supabase returned an invalid attachment URL.");
+  }
+
+  return `${env.SUPABASE_URL.replace(/\/+$/, "")}/storage/v1${signedPath}`;
 }
 
 async function handleAdminReports(request, env) {
@@ -334,12 +525,26 @@ async function handleAdminReports(request, env) {
   }
 
   const query =
-    "?select=id,target_username,reason,details,created_at" +
+    "?select=id,target_username,reason,details,attachments,created_at" +
     "&status=eq.pending&order=created_at.desc&limit=100";
 
   const reports = await supabase(env, `/rest/v1/reports${query}`);
 
-  return json({ reports });
+  const reportsWithSignedAttachments = await Promise.all(
+    reports.map(async (report) => ({
+      ...report,
+      attachments: await Promise.all(
+        (Array.isArray(report.attachments) ? report.attachments : []).map(
+          async (attachment) => ({
+            name: attachment.name,
+            url: await signedAttachmentUrl(env, attachment.path),
+          })
+        )
+      ),
+    }))
+  );
+
+  return json({ reports: reportsWithSignedAttachments });
 }
 
 async function handleDecision(request, env) {
