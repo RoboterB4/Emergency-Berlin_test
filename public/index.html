@@ -83,11 +83,13 @@
       position: relative;
       z-index: 2;
       display: flex;
-      width: min(1200px, calc(100% - 64px));
-      min-height: 88px;
+      width: 100%;
+      min-height: 76px;
       align-items: center;
-      justify-content: space-between;
-      margin: 0 auto;
+      justify-content: flex-start;
+      margin: 0;
+      padding: 0 24px;
+      background: #374151;
     }
 
     .brand {
@@ -108,6 +110,8 @@
     }
 
     .site-nav {
+      position: absolute;
+      left: max(80px, calc((100% - 1200px) / 2 + 3px));
       display: flex;
       align-items: center;
     }
@@ -239,63 +243,88 @@
     }
 
     .site-footer {
-      padding: 44px 24px;
-      color: #172033;
-      background: #f1f5f9;
+      padding: 0;
+      color: #d1d5db;
+      background: #374151;
     }
 
     .footer-panel {
-      width: min(1200px, 100%);
-      margin: 0 auto;
-      padding: clamp(24px, 5vw, 42px);
-      border: 1px solid #dbe3ee;
-      border-radius: 22px;
-      background: #fff;
-      box-shadow: 0 16px 40px rgb(15 23 42 / 7%);
-    }
-
-    .footer-panel h2 {
-      margin: 0 0 6px;
-      font-size: 1.25rem;
-    }
-
-    .footer-panel > p {
+      display: flex;
+      width: 100%;
+      min-height: 210px;
+      align-items: center;
       margin: 0;
-      color: #64748b;
+      padding: 24px;
+      border: 0;
+      border-radius: 0;
+      background: #374151;
     }
 
     .footer-links {
       display: flex;
       flex-wrap: wrap;
-      gap: 18px;
-      margin-top: 22px;
+      align-items: center;
+      gap: 24px;
     }
 
     .footer-links a {
-      color: #1d4ed8;
+      color: #d1d5db;
       font-weight: 700;
-      text-decoration: none;
-    }
-
-    .footer-links a:hover {
       text-decoration: underline;
     }
 
-    .legal-placeholder {
-      margin-top: 22px !important;
-      padding-top: 18px;
-      border-top: 1px solid #e2e8f0;
-      font-size: 0.9rem;
+    .footer-links a:hover {
+      color: #fff;
+      text-decoration: underline;
+    }
+
+    .imprint-dialog {
+      width: min(420px, calc(100% - 32px));
+      padding: 26px;
+      border: 1px solid #cbd5e1;
+      border-radius: 18px;
+      color: #172033;
+      box-shadow: 0 24px 70px rgb(15 23 42 / 30%);
+    }
+
+    .imprint-dialog::backdrop {
+      background: rgb(2 6 23 / 65%);
+      backdrop-filter: blur(4px);
+    }
+
+    .imprint-dialog h2 {
+      margin: 0 0 8px;
+      font-size: 1.25rem;
+    }
+
+    .imprint-dialog p {
+      margin: 0;
+      color: #475569;
+    }
+
+    .dialog-close {
+      margin-top: 22px;
+      padding: 9px 16px;
+      border: 0;
+      border-radius: 999px;
+      background: #1e293b;
+      color: #fff;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
     }
 
     @media (max-width: 640px) {
-      .site-header,
       .hero-content {
         width: calc(100% - 40px);
       }
 
       .site-header {
-        min-height: 76px;
+        width: 100%;
+        min-height: 68px;
+        justify-content: space-between;
+        gap: 0;
+        padding: 0 18px;
       }
 
       .brand img {
@@ -315,6 +344,7 @@
         position: absolute;
         top: calc(100% - 2px);
         right: 0;
+        left: auto;
         display: none;
         min-width: 205px;
         padding: 10px;
@@ -353,6 +383,7 @@
 
       .game-link {
         width: 100%;
+        text-align: center;
       }
 
       .scroll-hint {
@@ -361,11 +392,12 @@
       }
 
       .site-footer {
-        padding: 24px 16px;
+        padding: 0;
       }
 
       .footer-panel {
-        border-radius: 16px;
+        min-height: 198px;
+        padding: 20px 18px;
       }
     }
 
@@ -429,21 +461,25 @@
 
   <footer class="site-footer" id="informationen">
     <div class="footer-panel">
-      <h2>Informationen</h2>
-      <p>Alles Wichtige rund um Emergency Berlin.</p>
       <nav class="footer-links" aria-label="Weitere Informationen">
         <a href="#impressum">Impressum</a>
       </nav>
-      <p class="legal-placeholder" id="impressum">
-        Impressumsangaben werden ergänzt.
-      </p>
     </div>
   </footer>
+
+  <dialog class="imprint-dialog" id="impressum" aria-labelledby="impressum-heading">
+    <h2 id="impressum-heading">Impressum</h2>
+    <p>Angaben zum Impressum werden ergänzt.</p>
+    <form method="dialog">
+      <button class="dialog-close" type="submit">Schließen</button>
+    </form>
+  </dialog>
 
   <script>
     const header = document.querySelector(".site-header");
     const menuToggle = document.querySelector(".menu-toggle");
     const navigation = document.querySelector("#primary-navigation");
+    const imprintDialog = document.querySelector("#impressum");
 
     function setMenuOpen(open) {
       header.classList.toggle("menu-open", open);
@@ -457,6 +493,11 @@
 
     navigation.addEventListener("click", (event) => {
       if (event.target.closest("a")) setMenuOpen(false);
+    });
+
+    document.querySelector('.footer-links a[href="#impressum"]').addEventListener("click", (event) => {
+      event.preventDefault();
+      imprintDialog.showModal();
     });
 
     document.addEventListener("keydown", (event) => {
