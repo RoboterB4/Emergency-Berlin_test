@@ -365,6 +365,7 @@ a {
   }
 
   .site-footer {
+    margin-top: 100vh;
     margin-top: 100svh;
   }
 
