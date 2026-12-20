@@ -79,6 +79,52 @@ a {
   color: #93c5fd;
 }
 
+#reports-list {
+  margin-top: 20px;
+}
+
+.report-card {
+  padding: 22px 0;
+  border-top: 1px solid #526178;
+}
+
+.report-card h3 {
+  margin: 0 0 10px;
+}
+
+.report-card ul {
+  padding: 0;
+  list-style: none;
+}
+
+.report-card li {
+  margin: 14px 0;
+  overflow-wrap: anywhere;
+}
+
+.attachment-preview,
+.video-link-preview {
+  display: block;
+  width: min(100%, 560px);
+  max-height: 420px;
+  margin-top: 10px;
+  border: 1px solid #526178;
+  border-radius: 8px;
+  background: #111827;
+}
+
+.attachment-preview {
+  object-fit: contain;
+}
+
+.pdf-preview {
+  height: 420px;
+}
+
+.video-link-preview {
+  aspect-ratio: 16 / 9;
+}
+
 #error,
 .message,
 #message {

@@ -32,6 +32,35 @@ function addText(parent, tag, text) {
   return element;
 }
 
+function addAttachmentPreview(parent, attachment) {
+  if (attachment.type?.startsWith("image/")) {
+    const image = document.createElement("img");
+    image.className = "attachment-preview";
+    image.src = attachment.url;
+    image.alt = `Vorschau: ${attachment.name}`;
+    image.loading = "lazy";
+    parent.appendChild(image);
+  } else if (attachment.type?.startsWith("video/")) {
+    const video = document.createElement("video");
+    video.className = "attachment-preview";
+    video.controls = true;
+    video.preload = "metadata";
+
+    const source = document.createElement("source");
+    source.src = attachment.url;
+    source.type = attachment.type;
+    video.appendChild(source);
+    parent.appendChild(video);
+  } else if (attachment.type === "application/pdf") {
+    const preview = document.createElement("iframe");
+    preview.className = "attachment-preview pdf-preview";
+    preview.src = attachment.url;
+    preview.title = `PDF-Vorschau: ${attachment.name}`;
+    preview.loading = "lazy";
+    parent.appendChild(preview);
+  }
+}
+
 async function loadReports() {
   dashboardStatus.textContent = "Meldungen werden geladen …";
   reportsList.replaceChildren();
@@ -51,7 +80,7 @@ async function loadReports() {
 
   for (const report of reports) {
     const card = document.createElement("article");
-    card.className = "card";
+    card.className = "report-card";
 
     addText(card, "h3", report.target_username);
     addText(card, "p", `Grund: ${report.reason}`);
@@ -70,10 +99,31 @@ async function loadReports() {
         link.rel = "noopener noreferrer";
         link.textContent = attachment.name;
         item.appendChild(link);
+        addAttachmentPreview(item, attachment);
         attachmentList.appendChild(item);
       }
 
       card.appendChild(attachmentList);
+    }
+
+    if (report.video_preview_url) {
+      addText(card, "h4", "Video-Vorschau");
+      const videoPreview = document.createElement("iframe");
+      videoPreview.className = "video-link-preview";
+      videoPreview.src = report.video_preview_url;
+      videoPreview.title = "Eingereichtes Video";
+      videoPreview.loading = "lazy";
+      videoPreview.referrerPolicy = "strict-origin-when-cross-origin";
+      videoPreview.allow = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
+      videoPreview.allowFullscreen = true;
+      card.appendChild(videoPreview);
+
+      const originalLink = document.createElement("a");
+      originalLink.href = report.video_url;
+      originalLink.target = "_blank";
+      originalLink.rel = "noopener noreferrer";
+      originalLink.textContent = "Video auf der Originalseite öffnen";
+      card.appendChild(originalLink);
     }
 
     const accept = document.createElement("button");

@@ -4,6 +4,7 @@ const ATTACHMENT_BUCKET = "report-attachments";
 const MAX_ATTACHMENT_COUNT = 3;
 const MAX_ATTACHMENT_SIZE = 5 * 1024 * 1024;
 const MAX_ATTACHMENT_TOTAL_SIZE = 15 * 1024 * 1024;
+const MAX_VIDEO_URL_LENGTH = 500;
 
 const ATTACHMENT_FORMATS = [
   {
@@ -66,6 +67,58 @@ const ATTACHMENT_FORMATS = [
       bytes[3] === 0xa3,
   },
 ];
+
+function parseVideoLink(value) {
+  const rawUrl = typeof value === "string" ? value.trim() : "";
+  if (!rawUrl) return null;
+  if (rawUrl.length > MAX_VIDEO_URL_LENGTH) return false;
+
+  let url;
+  try {
+    url = new URL(rawUrl);
+  } catch {
+    return false;
+  }
+
+  if (
+    url.protocol !== "https:" ||
+    url.username ||
+    url.password ||
+    url.port
+  ) {
+    return false;
+  }
+
+  const hostname = url.hostname.toLowerCase();
+  let embedUrl;
+
+  if (["youtube.com", "www.youtube.com", "m.youtube.com"].includes(hostname)) {
+    let videoId = null;
+    if (url.pathname === "/watch") {
+      videoId = url.searchParams.get("v");
+    } else {
+      videoId = url.pathname.match(/^\/(?:shorts|embed|live)\/([A-Za-z0-9_-]{11})(?:\/|$)/)?.[1];
+    }
+
+    if (!videoId || !/^[A-Za-z0-9_-]{11}$/.test(videoId)) return false;
+    embedUrl = `https://www.youtube-nocookie.com/embed/${videoId}`;
+  } else if (["youtu.be", "www.youtu.be"].includes(hostname)) {
+    const videoId = url.pathname.split("/").filter(Boolean)[0];
+    if (!videoId || !/^[A-Za-z0-9_-]{11}$/.test(videoId)) return false;
+    embedUrl = `https://www.youtube-nocookie.com/embed/${videoId}`;
+  } else if (["medal.tv", "www.medal.tv"].includes(hostname)) {
+    const clipId =
+      url.pathname.match(/^\/games\/[^/]+\/clips\/([A-Za-z0-9_-]{6,80})(?:\/|$)/)?.[1] ||
+      url.pathname.match(/^\/clip\/([A-Za-z0-9_-]{6,80})(?:\/|$)/)?.[1];
+    if (!clipId) return false;
+    embedUrl = `https://medal.tv/clip/${clipId}`;
+  } else {
+    return false;
+  }
+
+  url.hash = "";
+  return { url: url.toString(), embedUrl };
+}
 
 class SupabaseError extends Error {
   constructor(status, path) {
@@ -346,6 +399,7 @@ async function handleCreateReport(request, env) {
         target_username: formData.get("target_username"),
         reason: formData.get("reason"),
         details: formData.get("details"),
+        video_url: formData.get("video_url"),
       };
       const attachmentEntries = formData.getAll("attachments");
 
@@ -399,6 +453,18 @@ async function handleCreateReport(request, env) {
   if (details.length < 10 || details.length > 1000) {
     return json(
       { error: "Die Beschreibung muss 10 bis 1000 Zeichen lang sein." },
+      400
+    );
+  }
+
+  if (body.video_url !== undefined && body.video_url !== null && typeof body.video_url !== "string") {
+    return json({ error: "Bitte gib einen gültigen YouTube- oder Medal-Link ein." }, 400);
+  }
+
+  const videoLink = parseVideoLink(body.video_url);
+  if (videoLink === false) {
+    return json(
+      { error: "Bitte gib einen gültigen YouTube- oder Medal-Link ein." },
       400
     );
   }
@@ -462,6 +528,7 @@ async function handleCreateReport(request, env) {
       attachments.push({
         path,
         name: file.name.replace(/[\u0000-\u001f\u007f/\\]/g, "_").slice(0, 100) || "Anhang",
+        type: format.type,
       });
     }
 
@@ -477,6 +544,7 @@ async function handleCreateReport(request, env) {
         reason,
         details,
         attachments,
+        video_url: videoLink?.url || null,
         status: "pending",
       }),
     });
@@ -525,23 +593,29 @@ async function handleAdminReports(request, env) {
   }
 
   const query =
-    "?select=id,target_username,reason,details,attachments,created_at" +
+    "?select=id,target_username,reason,details,attachments,video_url,created_at" +
     "&status=eq.pending&order=created_at.desc&limit=100";
 
   const reports = await supabase(env, `/rest/v1/reports${query}`);
 
   const reportsWithSignedAttachments = await Promise.all(
-    reports.map(async (report) => ({
-      ...report,
-      attachments: await Promise.all(
-        (Array.isArray(report.attachments) ? report.attachments : []).map(
-          async (attachment) => ({
-            name: attachment.name,
-            url: await signedAttachmentUrl(env, attachment.path),
-          })
-        )
-      ),
-    }))
+    reports.map(async (report) => {
+      const videoLink = parseVideoLink(report.video_url);
+      return {
+        ...report,
+        video_url: videoLink && videoLink.url,
+        video_preview_url: videoLink && videoLink.embedUrl,
+        attachments: await Promise.all(
+          (Array.isArray(report.attachments) ? report.attachments : []).map(
+            async (attachment) => ({
+              name: attachment.name,
+              type: attachment.type,
+              url: await signedAttachmentUrl(env, attachment.path),
+            })
+          )
+        ),
+      };
+    })
   );
 
   return json({ reports: reportsWithSignedAttachments });

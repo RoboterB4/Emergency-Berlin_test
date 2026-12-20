@@ -31,12 +31,14 @@ reportForm?.addEventListener("submit", async (event) => {
   }
 
   if (files.some((file) => file.size > MAX_FILE_SIZE)) {
-    formStatus.textContent = "Jede Datei darf höchstens 5 MB groß sein.";
+    formStatus.textContent =
+      "Jede Datei darf höchstens 5 MB groß sein. Für größere Videos kannst du oben einen YouTube- oder Medal-Link einfügen.";
     return;
   }
 
   if (files.reduce((total, file) => total + file.size, 0) > MAX_TOTAL_SIZE) {
-    formStatus.textContent = "Die Dateien dürfen zusammen höchstens 15 MB groß sein.";
+    formStatus.textContent =
+      "Die Dateien dürfen zusammen höchstens 15 MB groß sein. Für größere Videos kannst du oben einen YouTube- oder Medal-Link einfügen.";
     return;
   }
 
